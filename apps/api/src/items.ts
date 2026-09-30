@@ -3,6 +3,7 @@ import { type DbRow, HttpError, readDbString } from "./shared";
 
 const PREVIEW_TIMEOUT_MS = 5000;
 const PREVIEW_BODY_LIMIT = 256 * 1024;
+const PREVIEW_REFRESH_INTERVAL_HOURS = 6;
 const MAX_CATEGORIES_PER_USER = 15;
 export const MAX_ITEMS_PER_CATEGORY = 100;
 const MAX_ITEM_NAME_LENGTH = 24;
@@ -457,9 +458,9 @@ export async function refreshItemPreview(db: Client, userId: string, itemId: str
     sql: `UPDATE items
       SET preview_refresh_attempted_at = CURRENT_TIMESTAMP
       WHERE id = ? AND user_id = ? AND url IS NOT NULL
-        AND (preview_refresh_attempted_at IS NULL OR preview_refresh_attempted_at <= datetime('now', '-24 hours'))
+        AND (preview_refresh_attempted_at IS NULL OR preview_refresh_attempted_at <= datetime('now', ?))
       RETURNING url, image_url`,
-    args: [itemId, userId]
+    args: [itemId, userId, `-${PREVIEW_REFRESH_INTERVAL_HOURS} hours`]
   });
   const claimedRow = claimed.rows[0] as DbRow | undefined;
   if (!claimedRow) {
@@ -487,6 +488,56 @@ export async function refreshItemPreview(db: Client, userId: string, itemId: str
   }
 
   return { imageUrl: currentImageUrl };
+}
+
+export async function refreshCategoryItemPreviews(db: Client, userId: string, categoryId: string): Promise<{ items: Array<{ id: string; url: string; imageUrl: string }> }> {
+  let categoryFilter: string;
+  let categoryArgs: string[];
+  if (categoryId === UNTAGGED_CATEGORY_ID) {
+    categoryFilter = "i.category_id IS NULL AND i.system_category IS NULL";
+    categoryArgs = [];
+  } else if (categoryId === INTEGRATIONS_CATEGORY_ID) {
+    categoryFilter = "i.system_category = 'integrations'";
+    categoryArgs = [];
+  } else {
+    const category = await db.execute({
+      sql: "SELECT id FROM categories WHERE id = ? AND user_id = ? LIMIT 1",
+      args: [categoryId, userId]
+    });
+    if (!category.rows[0]) throw new HttpError(404, "category_not_found");
+    categoryFilter = "i.category_id = ?";
+    categoryArgs = [categoryId];
+  }
+
+  const dueItems = await db.execute({
+    sql: `SELECT i.id, i.url, i.image_url FROM items i
+      WHERE i.user_id = ? AND ${categoryFilter}
+        AND i.url IS NOT NULL AND i.image_url IS NOT NULL
+        AND (i.preview_refresh_attempted_at IS NULL OR i.preview_refresh_attempted_at <= datetime('now', ?))
+      ORDER BY COALESCE(i.preview_refresh_attempted_at, i.created_at) ASC
+      LIMIT ?`,
+    args: [userId, ...categoryArgs, `-${PREVIEW_REFRESH_INTERVAL_HOURS} hours`, MAX_ITEMS_PER_CATEGORY]
+  });
+
+  const refreshedItems: Array<{ id: string; url: string; imageUrl: string }> = [];
+  const dueRows = dueItems.rows as DbRow[];
+  for (let index = 0; index < dueRows.length; index += 5) {
+    const batch = dueRows.slice(index, index + 5);
+    const results = await Promise.all(batch.map(async (item) => {
+      const id = readDbString(item, "id");
+      try {
+        const url = readDbString(item, "url");
+        const previousImageUrl = readDbString(item, "image_url");
+        const result = await refreshItemPreview(db, userId, id);
+        return result.imageUrl && result.imageUrl !== previousImageUrl ? { id, url, imageUrl: result.imageUrl } : null;
+      } catch (error) {
+        console.error("Failed to refresh item preview", { itemId: id, error });
+        return null;
+      }
+    }));
+    refreshedItems.push(...results.filter((result): result is { id: string; url: string; imageUrl: string } => result !== null));
+  }
+  return { items: refreshedItems };
 }
 
 export async function resolveLinkPreview(sourceUrl: string): Promise<ItemPreview> {

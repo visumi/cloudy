@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiRequest } from "../../lib/api";
+import { apiRequest, refreshCategoryItemPreviews } from "../../lib/api";
 import { useAuth } from "../../hooks/use-auth";
 import { CloudActionCloud } from "./CloudActionCloud";
 import { ItemDialog } from "../items/ItemDialog";
@@ -174,12 +174,43 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
 
   useEffect(() => { void loadCategories(); }, [loadCategories]);
 
+  const refreshPreviewsForCategory = useCallback(async (categoryId: string, items: CloudyItem[]) => {
+    try {
+      const response = await refreshCategoryItemPreviews(categoryId);
+      const refreshed = new Map(response.items.map((item) => [item.id, item]));
+      const categoryItemUrls = new Map(items.map((item) => [item.id, item.url]));
+      if (refreshed.size === 0) return;
+
+      setCategoryItems((current) => {
+        const currentItems = current[categoryId];
+        if (!currentItems) return current;
+        const nextItems = currentItems.map((item) => {
+          const update = refreshed.get(item.id);
+          return update && update.url === item.url ? { ...item, imageUrl: update.imageUrl } : item;
+        });
+        return nextItems.some((item, itemIndex) => item !== currentItems[itemIndex])
+          ? { ...current, [categoryId]: nextItems }
+          : current;
+      });
+      setCategories((current) => current.map((category) => ({
+        ...category,
+        recentItems: category.recentItems.map((item) => {
+          const update = refreshed.get(item.id);
+          return update && categoryItemUrls.get(item.id) === update.url ? { ...item, imageUrl: update.imageUrl } : item;
+        })
+      })));
+    } catch {
+      // A failed background refresh should not prevent opening the category.
+    }
+  }, []);
+
   const loadCategoryItems = useCallback(async (categoryId: string, { background = false, force = false, preserveItem, select = true }: CategoryItemsRefreshOptions = {}) => {
     const requestId = ++categoryRequestId.current;
     if (select) setSelectedCategoryId(categoryId);
     if (!background) setCategoryItemsError(null);
     if (!force && categoryItems[categoryId]) {
       setCategoryItemsLoading(false);
+      if (select) void refreshPreviewsForCategory(categoryId, categoryItems[categoryId]);
       return true;
     }
 
@@ -187,7 +218,9 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
     try {
       const response = await apiRequest<ItemsResponse>(`/categories/${encodeURIComponent(categoryId)}/items`);
       if (requestId !== categoryRequestId.current) return;
-      setCategoryItems((current) => ({ ...current, [categoryId]: preserveItem ? upsertItem(response.items, preserveItem) : sortUniqueItems(response.items) }));
+      const items = preserveItem ? upsertItem(response.items, preserveItem) : sortUniqueItems(response.items);
+      setCategoryItems((current) => ({ ...current, [categoryId]: items }));
+      if (select) void refreshPreviewsForCategory(categoryId, items);
       return true;
     } catch {
       if (requestId !== categoryRequestId.current) return;
@@ -196,7 +229,7 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
     } finally {
       if (requestId === categoryRequestId.current) setCategoryItemsLoading(false);
     }
-  }, [categoryItems]);
+  }, [categoryItems, refreshPreviewsForCategory]);
 
   const handleCategoryBack = useCallback(() => {
     categoryRequestId.current += 1;

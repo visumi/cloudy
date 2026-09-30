@@ -38,3 +38,7 @@ export function refreshItemPreview(itemId: string): Promise<string | null> {
   itemPreviewRefreshes.set(itemId, refresh);
   return refresh;
 }
+
+export function refreshCategoryItemPreviews(categoryId: string): Promise<{ items: Array<{ id: string; url: string; imageUrl: string }> }> {
+  return apiRequest<{ items: Array<{ id: string; url: string; imageUrl: string }> }>(`/categories/${encodeURIComponent(categoryId)}/previews/refresh`, { method: "POST" });
+}
