@@ -321,7 +321,7 @@ export async function updateItem(db: Client, userId: string, itemId: string, pay
     sql: `UPDATE items
       SET category_id = ?, system_category = ?, name = ?, url = ?, image_url = ?, favicon_url = ?, observation = ?, preview_refresh_attempted_at = CASE WHEN url IS NOT ? THEN NULL ELSE preview_refresh_attempted_at END, updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND user_id = ?`,
-    args: [nextCategoryId, nextSystemCategory, input.name, input.url, preview.imageUrl, preview.faviconUrl, input.observation, itemId, userId]
+    args: [nextCategoryId, nextSystemCategory, input.name, input.url, preview.imageUrl, preview.faviconUrl, input.observation, input.url, itemId, userId]
   });
 
   return getItem(db, userId, itemId);

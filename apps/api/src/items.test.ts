@@ -389,8 +389,11 @@ describe("item mutations", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({
       sql: expect.stringContaining("UPDATE items"),
-      args: ["category-1", null, "Ideia revisada", "https://example.com", "https://example.com/cover.jpg", "https://example.com/favicon.ico", "Nova nota", "item-1", "user-1"]
+      args: ["category-1", null, "Ideia revisada", "https://example.com", "https://example.com/cover.jpg", "https://example.com/favicon.ico", "Nova nota", "https://example.com", "item-1", "user-1"]
     }));
+    // o banco recusa a gravação se a contagem não bater com os "?" do SQL
+    const [update] = execute.mock.calls.map(([statement]) => statement).filter((statement) => statement.sql.includes("UPDATE items"));
+    expect(update.args).toHaveLength(update.sql.split("?").length - 1);
   });
 
   it("move uma integração para uma coleção comum e respeita a capacidade do destino", async () => {
@@ -403,7 +406,7 @@ describe("item mutations", () => {
     });
 
     await expect(updateItem({ execute } as Client, "user-1", "item-2", { name: "Reel", url: "https://example.com/reel", observation: null, categoryId: "category-1" })).resolves.toMatchObject({ id: "item-2" });
-    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ args: ["category-1", null, "Reel", "https://example.com/reel", null, null, null, "item-2", "user-1"] }));
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ args: ["category-1", null, "Reel", "https://example.com/reel", null, null, null, "https://example.com/reel", "item-2", "user-1"] }));
 
     destinationCount = 100;
     await expect(updateItem({ execute } as Client, "user-1", "item-2", { name: "Reel", url: "https://example.com/reel", observation: null, categoryId: "category-1" })).rejects.toThrowError("category_item_limit_reached");
@@ -417,7 +420,7 @@ describe("item mutations", () => {
     });
 
     await expect(updateItem({ execute } as Client, "user-1", "item-2", { name: "Reel", url: null, observation: null, categoryId: null })).resolves.toMatchObject({ id: "item-2" });
-    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ args: [null, null, "Reel", null, null, null, null, "item-2", "user-1"] }));
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ args: [null, null, "Reel", null, null, null, null, null, "item-2", "user-1"] }));
   });
 
   it("retorna 404 para item ou coleção fora do escopo do usuário", async () => {
@@ -450,8 +453,8 @@ describe("item mutations", () => {
     await updateItem({ execute } as Client, "user-1", "item-1", { name: "Ideia", url: "https://new.example.com", observation: null, categoryId: null });
     await updateItem({ execute } as Client, "user-1", "item-1", { name: "Ideia", url: null, observation: null, categoryId: null });
 
-    expect(updates[0]).toEqual([null, null, "Ideia", "https://new.example.com", "https://new.example.com/new.jpg", "https://new.example.com/new.ico", null, "item-1", "user-1"]);
-    expect(updates[1]).toEqual([null, null, "Ideia", null, null, null, null, "item-1", "user-1"]);
+    expect(updates[0]).toEqual([null, null, "Ideia", "https://new.example.com", "https://new.example.com/new.jpg", "https://new.example.com/new.ico", null, "https://new.example.com", "item-1", "user-1"]);
+    expect(updates[1]).toEqual([null, null, "Ideia", null, null, null, null, null, "item-1", "user-1"]);
   });
 
   it("exclui somente um item pertencente ao usuário", async () => {
