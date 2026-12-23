@@ -186,7 +186,7 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
         if (!currentItems) return current;
         const nextItems = currentItems.map((item) => {
           const update = refreshed.get(item.id);
-          return update && update.url === item.url ? { ...item, imageUrl: update.imageUrl } : item;
+          return update && update.url === item.url ? { ...item, ...update } : item;
         });
         return nextItems.some((item, itemIndex) => item !== currentItems[itemIndex])
           ? { ...current, [categoryId]: nextItems }
@@ -196,7 +196,7 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
         ...category,
         recentItems: category.recentItems.map((item) => {
           const update = refreshed.get(item.id);
-          return update && categoryItemUrls.get(item.id) === update.url ? { ...item, imageUrl: update.imageUrl } : item;
+          return update && categoryItemUrls.get(item.id) === update.url ? { ...item, ...update } : item;
         })
       })));
     } catch {

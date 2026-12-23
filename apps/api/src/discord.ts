@@ -118,7 +118,7 @@ async function runDiscordCommand(interaction: DiscordInteraction, env: Env, depe
   if (!discordUserId) throw new HttpError(400, "discord_user_missing");
 
   if (command.type === DISCORD_MESSAGE_COMMAND && command.name === "Salvar no Cloudy") {
-    await saveMessageLinks(interaction, discordUserId, db, dependencies);
+    await saveMessageLinks(interaction, discordUserId, db, dependencies, env.AI);
     return;
   }
   if (command.type !== DISCORD_CHAT_INPUT_COMMAND || command.name !== "cloudy") {
@@ -160,7 +160,7 @@ async function runDiscordCommand(interaction: DiscordInteraction, env: Env, depe
     const connection = await requireConnection(db, discordUserId, dependencies);
     const url = readOptionValue(subcommand.options, "link");
     const observation = readOptionalOptionValue(subcommand.options, "observacao");
-    const result = await dependencies.createIntegrationItem(db, connection.userId, { url, text: observation });
+    const result = await dependencies.createIntegrationItem(db, connection.userId, { url, text: observation }, env.AI);
     await dependencies.touchDiscordConnection(db, discordUserId);
     await editOriginalResponse(interaction, formatSaveResult(result));
     return;
@@ -169,7 +169,7 @@ async function runDiscordCommand(interaction: DiscordInteraction, env: Env, depe
   await editOriginalResponse(interaction, "🧭 Escolha uma ação válida: conectar, salvar, status ou desconectar.");
 }
 
-async function saveMessageLinks(interaction: DiscordInteraction, discordUserId: string, db: Client, dependencies: DiscordDependencies): Promise<void> {
+async function saveMessageLinks(interaction: DiscordInteraction, discordUserId: string, db: Client, dependencies: DiscordDependencies, ai?: Ai): Promise<void> {
   const connection = await requireConnection(db, discordUserId, dependencies);
   const targetId = interaction.data?.target_id;
   const content = targetId ? interaction.data?.resolved?.messages?.[targetId]?.content ?? "" : "";
@@ -180,7 +180,7 @@ async function saveMessageLinks(interaction: DiscordInteraction, discordUserId: 
   }
 
   const urls = uniqueUrls.slice(0, MAX_MESSAGE_URLS);
-  const results = await Promise.allSettled(urls.map((url) => dependencies.createIntegrationItem(db, connection.userId, { url, text: null })));
+  const results = await Promise.allSettled(urls.map((url) => dependencies.createIntegrationItem(db, connection.userId, { url, text: null }, ai)));
   await dependencies.touchDiscordConnection(db, discordUserId);
   const saved = results.filter((result): result is PromiseFulfilledResult<IntegrationItemResult> => result.status === "fulfilled" && !result.value.duplicate).length;
   const duplicate = results.filter((result): result is PromiseFulfilledResult<IntegrationItemResult> => result.status === "fulfilled" && result.value.duplicate).length;

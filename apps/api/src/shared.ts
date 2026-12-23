@@ -7,6 +7,7 @@ export interface Env {
   OWNER_EMAIL: string;
   ALLOWED_ORIGIN?: string;
   DISCORD_PUBLIC_KEY?: string;
+  AI?: Ai;
 }
 
 export type AccessRole = "owner" | "member";

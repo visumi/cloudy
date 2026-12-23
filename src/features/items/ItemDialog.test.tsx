@@ -66,6 +66,16 @@ describe("ItemDialog", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("corta um título longo da prévia no limite do nome", async () => {
+    mockedApiRequest.mockResolvedValueOnce({ title: "Um título bem maior que o limite", imageUrl: null, faviconUrl: null });
+    render(<ItemDialog open categoryOptions={[]} onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText(/Link/), { target: { value: "https://example.com" } });
+    fireEvent.blur(screen.getByLabelText(/Link/));
+
+    await waitFor(() => expect(screen.getByLabelText("Nome")).toHaveValue("Um título bem maior que "));
+  });
+
   it("preenche o nome com o título da prévia sem substituir edição manual", async () => {
     mockedApiRequest.mockResolvedValueOnce({ title: "Título extraído", imageUrl: "https://example.com/image.jpg", faviconUrl: "https://example.com/favicon.ico" });
     render(<ItemDialog open categoryOptions={[]} onClose={vi.fn()} onSaved={vi.fn()} />);

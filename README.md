@@ -23,6 +23,8 @@ O frontend fica em `http://localhost:5173` e a API em `http://localhost:8787`.
 
 O Worker usa os segredos `TURSO_URL`, `TURSO_AUTH_TOKEN`, `FIREBASE_PROJECT_ID`, `OWNER_EMAIL` e `DISCORD_PUBLIC_KEY`. Configure-os com `wrangler secret bulk` ou no painel do Worker. O arquivo `.dev.vars` é apenas local e não deve ser versionado.
 
+Links salvos por integração recebem título e descrição do Workers AI (binding `AI`). No plano Workers Free, a cota diária acaba sem cobrança e o item usa a legenda. O Workers AI não roda localmente: para testá-lo, faça `npx wrangler login` antes de `npm run api:dev`.
+
 ## Bot do Discord
 
 O bot usa Interactions HTTP no mesmo Worker e não precisa de Gateway ou intents privilegiadas.

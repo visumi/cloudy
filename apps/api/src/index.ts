@@ -70,7 +70,7 @@ export async function handleRequest(request: Request, env: Env, dependencies: Re
     if (request.method === "POST" && url.pathname === "/integrations/shortcut/items") {
       const db = dependencies.createDatabaseClient(env);
       const identity = await (dependencies.authenticateShortcutToken ?? defaultDependencies.authenticateShortcutToken!)(db, request.headers.get("X-Cloudy-Capture-Token"));
-      const result = await (dependencies.createIntegrationItem ?? defaultDependencies.createIntegrationItem!)(db, identity.userId, await readRequestJson(request));
+      const result = await (dependencies.createIntegrationItem ?? defaultDependencies.createIntegrationItem!)(db, identity.userId, await readRequestJson(request), env.AI);
       return json(result, result.duplicate ? 200 : 201, corsHeaders);
     }
     const identity = await dependencies.authenticate(request, env);
@@ -132,7 +132,7 @@ export async function handleRequest(request: Request, env: Env, dependencies: Re
     }
     const previewRefreshMatch = url.pathname.match(/^\/items\/([^/]+)\/preview\/refresh$/);
     if (previewRefreshMatch && request.method === "POST") {
-      return json(await (dependencies.refreshItemPreview ?? defaultDependencies.refreshItemPreview!)(db, user.uid, previewRefreshMatch[1]), 200, corsHeaders);
+      return json(await (dependencies.refreshItemPreview ?? defaultDependencies.refreshItemPreview!)(db, user.uid, previewRefreshMatch[1], env.AI), 200, corsHeaders);
     }
     if (request.method === "POST" && url.pathname === "/items") {
       return json(await dependencies.createItem(db, user.uid, await readRequestJson(request)), 201, corsHeaders);
@@ -159,7 +159,7 @@ export async function handleRequest(request: Request, env: Env, dependencies: Re
     }
     const categoryPreviewRefreshMatch = url.pathname.match(/^\/categories\/([^/]+)\/previews\/refresh$/);
     if (categoryPreviewRefreshMatch && request.method === "POST") {
-      return json(await (dependencies.refreshCategoryItemPreviews ?? defaultDependencies.refreshCategoryItemPreviews!)(db, user.uid, categoryPreviewRefreshMatch[1]), 200, corsHeaders);
+      return json(await (dependencies.refreshCategoryItemPreviews ?? defaultDependencies.refreshCategoryItemPreviews!)(db, user.uid, categoryPreviewRefreshMatch[1], env.AI), 200, corsHeaders);
     }
     const categoryMatch = url.pathname.match(/^\/categories\/([^/]+)$/);
     if (categoryMatch && request.method === "PATCH") {

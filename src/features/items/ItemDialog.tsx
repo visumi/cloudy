@@ -159,7 +159,7 @@ export function ItemDialog({ open, item = null, categoryOptions, onClose, onSave
       const nextPreview = await apiRequest<ItemPreview>("/items/preview", { method: "POST", body: JSON.stringify({ url }) });
       if (requestId !== previewRequestId.current) return;
       setPreview(nextPreview);
-      if (!nameTouched.current && nextPreview.title) setName(nextPreview.title);
+      if (!nameTouched.current && nextPreview.title) setName(nextPreview.title.slice(0, MAX_ITEM_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/, ""));
     } catch (previewError) {
       if (requestId !== previewRequestId.current) return;
       setPreview(null);

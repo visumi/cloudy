@@ -39,6 +39,8 @@ export function refreshItemPreview(itemId: string): Promise<string | null> {
   return refresh;
 }
 
-export function refreshCategoryItemPreviews(categoryId: string): Promise<{ items: Array<{ id: string; url: string; imageUrl: string }> }> {
-  return apiRequest<{ items: Array<{ id: string; url: string; imageUrl: string }> }>(`/categories/${encodeURIComponent(categoryId)}/previews/refresh`, { method: "POST" });
+type RefreshedPreviews = { items: Array<{ id: string; url: string; imageUrl: string | null; name?: string; observation?: string | null }> };
+
+export function refreshCategoryItemPreviews(categoryId: string): Promise<RefreshedPreviews> {
+  return apiRequest<RefreshedPreviews>(`/categories/${encodeURIComponent(categoryId)}/previews/refresh`, { method: "POST" });
 }

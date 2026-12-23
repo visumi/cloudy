@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiRequest } from "../../lib/api";
+import { apiRequest, refreshCategoryItemPreviews } from "../../lib/api";
 import { CloudyShell } from "./CloudyShell";
 
-vi.mock("../../lib/api", () => ({ apiBaseUrl: "https://cloudy-api.isumi.com.br", apiRequest: vi.fn() }));
+vi.mock("../../lib/api", () => ({ apiBaseUrl: "https://cloudy-api.isumi.com.br", apiRequest: vi.fn(), refreshCategoryItemPreviews: vi.fn() }));
 vi.mock("../../hooks/use-auth", () => ({
   useAuth: () => ({
     profile: { name: "Ana Souza", email: "ana@example.com", picture: null },
@@ -181,6 +181,18 @@ describe("CloudyShell", () => {
 
     await act(async () => { resolveCategoryRefresh({ items: [] }); });
     expect(screen.getByText("Item recém-criado", { selector: "[aria-label='Itens no grafo'] li" })).toBeInTheDocument();
+  });
+
+  it("mostra o nome consertado pela atualização das prévias", async () => {
+    mockedApiRequest.mockImplementation((path) => Promise.resolve(path === "/categories"
+      ? { categories: [{ id: "category-1", name: "Ideias", color: "#A78BFA", itemCount: 1, recentItems: [] }] }
+      : { items: [{ id: "item-1", name: "instagram.com", url: "https://instagram.com/p/abc", imageUrl: null }] }));
+    vi.mocked(refreshCategoryItemPreviews).mockResolvedValueOnce({ items: [{ id: "item-1", url: "https://instagram.com/p/abc", imageUrl: null, name: "Ideia de sala" }] });
+    render(<CloudyShell />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir coleção Ideias" }));
+
+    expect(await screen.findByText("Ideia de sala", { selector: "[aria-label='Itens no grafo'] li" })).toBeInTheDocument();
   });
 
   it("cria e atualiza o card Vazio para itens sem coleção", async () => {

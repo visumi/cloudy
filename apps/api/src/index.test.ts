@@ -197,7 +197,7 @@ describe("API base", () => {
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toEqual({ item: { id: "item-1" }, duplicate: false });
     expect(authenticateShortcutToken).toHaveBeenCalledWith(expect.anything(), "cly_cap_test");
-    expect(createIntegrationItem).toHaveBeenCalledWith(expect.anything(), "uid-1", { url: "https://instagram.com/reel/1" });
+    expect(createIntegrationItem).toHaveBeenCalledWith(expect.anything(), "uid-1", { url: "https://instagram.com/reel/1" }, undefined);
   });
 
   it("gera token usando a sessão Firebase, sem expor o token em cache", async () => {

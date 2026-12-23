@@ -1,4 +1,5 @@
 import type { Client } from "@libsql/client/web";
+import { describePost } from "./describe-post";
 import { type DbRow, HttpError, readDbString } from "./shared";
 
 const PREVIEW_TIMEOUT_MS = 5000;
@@ -29,6 +30,8 @@ export interface ItemPreview {
   title: string | null;
   imageUrl: string | null;
   faviconUrl: string | null;
+  observation?: string;
+  caption?: string;
 }
 
 export interface ItemRecord {
@@ -392,7 +395,7 @@ export interface IntegrationItemResult {
   duplicate: boolean;
 }
 
-export async function createIntegrationItem(db: Client, userId: string, payload: unknown): Promise<IntegrationItemResult> {
+export async function createIntegrationItem(db: Client, userId: string, payload: unknown, ai?: Ai): Promise<IntegrationItemResult> {
   const input = parseIntegrationItemInput(payload);
   const existing = await db.execute({
     sql: `SELECT i.id, i.name, i.url, i.image_url, i.favicon_url, i.observation, i.system_category,
@@ -427,11 +430,13 @@ export async function createIntegrationItem(db: Client, userId: string, payload:
   }
 
   const preview = await resolveLinkPreview(input.url);
+  // Texto enviado pelo usuário tem prioridade sobre a IA.
+  const described = input.text ? null : await describeLink(ai, input.url, preview);
   const itemId = crypto.randomUUID();
   await db.execute({
     sql: `INSERT INTO items (id, user_id, category_id, system_category, name, url, image_url, favicon_url, observation)
       VALUES (?, ?, NULL, 'integrations', ?, ?, ?, ?, ?)`,
-    args: [itemId, userId, deriveIntegrationItemName(input.text, preview.title, input.url), input.url, preview.imageUrl, preview.faviconUrl, input.text]
+    args: [itemId, userId, deriveIntegrationItemName(input.text, described?.title ?? preview.title, input.url), input.url, preview.imageUrl, preview.faviconUrl, input.text ?? described?.description ?? preview.observation ?? null]
   });
   const result = await db.execute({
     sql: `SELECT i.id, i.name, i.url, i.image_url, i.favicon_url, i.observation, i.system_category,
@@ -453,13 +458,19 @@ export async function previewItem(payload: unknown): Promise<ItemPreview> {
   return resolveLinkPreview(url);
 }
 
-export async function refreshItemPreview(db: Client, userId: string, itemId: string): Promise<{ imageUrl: string | null }> {
+export interface RefreshedItemPreview {
+  imageUrl: string | null;
+  name?: string;
+  observation?: string | null;
+}
+
+export async function refreshItemPreview(db: Client, userId: string, itemId: string, ai?: Ai): Promise<RefreshedItemPreview> {
   const claimed = await db.execute({
     sql: `UPDATE items
       SET preview_refresh_attempted_at = CURRENT_TIMESTAMP
       WHERE id = ? AND user_id = ? AND url IS NOT NULL
         AND (preview_refresh_attempted_at IS NULL OR preview_refresh_attempted_at <= datetime('now', ?))
-      RETURNING url, image_url`,
+      RETURNING url, image_url, name, observation`,
     args: [itemId, userId, `-${PREVIEW_REFRESH_INTERVAL_HOURS} hours`]
   });
   const claimedRow = claimed.rows[0] as DbRow | undefined;
@@ -478,19 +489,27 @@ export async function refreshItemPreview(db: Client, userId: string, itemId: str
   if (!url) return { imageUrl: currentImageUrl };
 
   const preview = await resolveLinkPreview(url);
-  if (preview.imageUrl) {
-    await db.execute({
-      sql: `UPDATE items SET image_url = ?, favicon_url = COALESCE(?, favicon_url)
-        WHERE id = ? AND user_id = ? AND url = ?`,
-      args: [preview.imageUrl, preview.faviconUrl, itemId, userId, url]
-    });
-    return { imageUrl: preview.imageUrl };
-  }
+  // Só renomeia quem ainda tem o nome genérico; nome escolhido pelo usuário nunca muda.
+  const currentName = readNullableString(claimedRow, "name");
+  const isRenamable = isInstagramUrl(url) && isGenericInstagramName(currentName) && !isGenericInstagramName(preview.title);
+  const described = isRenamable ? await describeLink(ai, url, preview) : null;
+  const newName = isRenamable ? deriveIntegrationItemName(null, described?.title ?? preview.title, url) : null;
+  if (!preview.imageUrl && !newName) return { imageUrl: currentImageUrl };
 
-  return { imageUrl: currentImageUrl };
+  const imageUrl = preview.imageUrl ?? currentImageUrl;
+  const observation = readNullableString(claimedRow, "observation") ?? (newName ? described?.description ?? preview.observation ?? null : null);
+  await db.execute({
+    sql: `UPDATE items SET image_url = ?, favicon_url = COALESCE(?, favicon_url),
+        name = CASE WHEN lower(name) IN ('instagram', 'instagram.com') THEN COALESCE(?, name) ELSE name END, observation = COALESCE(observation, ?)
+      WHERE id = ? AND user_id = ? AND url = ?`,
+    args: [imageUrl, preview.faviconUrl, newName, newName ? observation : null, itemId, userId, url]
+  });
+  return newName ? { imageUrl, name: newName, observation } : { imageUrl };
 }
 
-export async function refreshCategoryItemPreviews(db: Client, userId: string, categoryId: string): Promise<{ items: Array<{ id: string; url: string; imageUrl: string }> }> {
+export type RefreshedCategoryItem = RefreshedItemPreview & { id: string; url: string };
+
+export async function refreshCategoryItemPreviews(db: Client, userId: string, categoryId: string, ai?: Ai): Promise<{ items: RefreshedCategoryItem[] }> {
   let categoryFilter: string;
   let categoryArgs: string[];
   if (categoryId === UNTAGGED_CATEGORY_ID) {
@@ -512,14 +531,14 @@ export async function refreshCategoryItemPreviews(db: Client, userId: string, ca
   const dueItems = await db.execute({
     sql: `SELECT i.id, i.url, i.image_url FROM items i
       WHERE i.user_id = ? AND ${categoryFilter}
-        AND i.url IS NOT NULL AND i.image_url IS NOT NULL
+        AND i.url IS NOT NULL AND (i.image_url IS NOT NULL OR i.url LIKE '%instagram.com/%')
         AND (i.preview_refresh_attempted_at IS NULL OR i.preview_refresh_attempted_at <= datetime('now', ?))
       ORDER BY COALESCE(i.preview_refresh_attempted_at, i.created_at) ASC
       LIMIT ?`,
     args: [userId, ...categoryArgs, `-${PREVIEW_REFRESH_INTERVAL_HOURS} hours`, MAX_ITEMS_PER_CATEGORY]
   });
 
-  const refreshedItems: Array<{ id: string; url: string; imageUrl: string }> = [];
+  const refreshedItems: RefreshedCategoryItem[] = [];
   const dueRows = dueItems.rows as DbRow[];
   for (let index = 0; index < dueRows.length; index += 5) {
     const batch = dueRows.slice(index, index + 5);
@@ -527,15 +546,15 @@ export async function refreshCategoryItemPreviews(db: Client, userId: string, ca
       const id = readDbString(item, "id");
       try {
         const url = readDbString(item, "url");
-        const previousImageUrl = readDbString(item, "image_url");
-        const result = await refreshItemPreview(db, userId, id);
-        return result.imageUrl && result.imageUrl !== previousImageUrl ? { id, url, imageUrl: result.imageUrl } : null;
+        const previousImageUrl = readNullableString(item, "image_url");
+        const result = await refreshItemPreview(db, userId, id, ai);
+        return result.name || (result.imageUrl && result.imageUrl !== previousImageUrl) ? { id, url, ...result } : null;
       } catch (error) {
         console.error("Failed to refresh item preview", { itemId: id, error });
         return null;
       }
     }));
-    refreshedItems.push(...results.filter((result): result is { id: string; url: string; imageUrl: string } => result !== null));
+    refreshedItems.push(...results.filter((result) => result !== null));
   }
   return { items: refreshedItems };
 }
@@ -566,10 +585,20 @@ export async function resolveLinkPreview(sourceUrl: string): Promise<ItemPreview
 
     const html = await readLimitedText(response.body, PREVIEW_BODY_LIMIT);
     const baseUrl = response.url || parsedUrl.toString();
-    const title = extractTitle(html) || fallbackTitle;
+    let title = firstMetaValue(html, ["og:title"])?.replace(/\s+/g, " ").slice(0, 160) || extractTitle(html) || fallbackTitle;
+    // A Cloudflare às vezes recebe a tela de login no lugar da página.
+    if (title === "Login • Instagram") return { title: fallbackTitle, imageUrl: null, faviconUrl: fallbackFavicon };
+    const caption = firstMetaValue(html, ["og:description"]) || firstMetaValue(html, ["og:title"]);
+    let observation: string | undefined;
+    // Formato do Instagram: `Autor on Instagram: "legenda"`.
+    const post = isInstagramUrl(parsedUrl.toString()) ? title?.match(/^(.+?) (?:on|no) Instagram: ["“](.+?)["”]?$/) : null;
+    if (post) {
+      title = post[2];
+      observation = clip(`${post[1]}: ${post[2]}`, MAX_ITEM_OBSERVATION_LENGTH);
+    }
     const imageUrl = resolveAssetUrl(firstMetaValue(html, ["og:image", "twitter:image", "twitter:image:src"]) || findImageSource(html), baseUrl);
     const faviconUrl = resolveAssetUrl(findFaviconSource(html), baseUrl) || new URL("/favicon.ico", baseUrl).toString();
-    return { title, imageUrl, faviconUrl };
+    return { title, imageUrl, faviconUrl, ...(observation ? { observation } : {}), ...(caption ? { caption } : {}) };
   } catch {
     return { title: fallbackTitle, imageUrl: null, faviconUrl: fallbackFavicon };
   } finally {
@@ -711,7 +740,28 @@ function deriveIntegrationItemName(text: string | null, previewTitle: string | n
   const textName = text?.replace(/https?:\/\/\S+/gi, "").trim();
   const source = textName || previewTitle || new URL(url).hostname.replace(/^www\./i, "") || "Integração";
   const normalized = normalizeText(source);
-  return Array.from(normalized).slice(0, MAX_ITEM_NAME_LENGTH).join("") || "Integração";
+  return clip(normalized, MAX_ITEM_NAME_LENGTH).trim() || "Integração";
+}
+
+async function describeLink(ai: Ai | undefined, url: string, preview: ItemPreview): Promise<{ title: string; description: string } | null> {
+  // O título que é só o domínio é o fallback de falha, não conteúdo da página.
+  const hostname = new URL(url).hostname.replace(/^www\./i, "");
+  const caption = preview.caption ?? (preview.title === hostname ? null : preview.title);
+  const described = await describePost(ai, url, caption, preview.imageUrl);
+  return described && { title: clip(described.title, MAX_ITEM_NAME_LENGTH), description: clip(described.description, MAX_ITEM_OBSERVATION_LENGTH) };
+}
+
+// Conta em UTF-16, como a validação da API, sem partir um emoji ao meio.
+function clip(value: string, max: number): string {
+  return value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+}
+
+function isInstagramUrl(value: string): boolean {
+  return /^(?:www\.)?instagram\.com$/i.test(new URL(value).hostname);
+}
+
+function isGenericInstagramName(name: string | null): boolean {
+  return !name || /^(?:instagram|instagram\.com)$/i.test(name);
 }
 
 function normalizeCategoryName(value: string): string {
@@ -999,7 +1049,7 @@ function findFaviconSource(html: string): string | null {
 }
 
 function readAttribute(tag: string, attribute: string): string | null {
-  const match = tag.match(new RegExp(`${attribute}\\s*=\\s*([\\"'])(.*?)\\1`, "i"));
+  const match = tag.match(new RegExp(`${attribute}\\s*=\\s*([\\"'])(.*?)\\1`, "is"));
   return match?.[2] || null;
 }
 
@@ -1014,5 +1064,10 @@ function resolveAssetUrl(value: string | null, baseUrl: string): string | null {
 }
 
 function decodeHtml(value: string): string {
-  return value.replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&nbsp;/gi, " ");
+  return value
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (entity, code: string) => {
+      const point = code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : Number(code);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    })
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&nbsp;/gi, " ");
 }

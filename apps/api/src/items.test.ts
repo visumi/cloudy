@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Client } from "@libsql/client/web";
-import { bulkItemAction, createCategory, createIntegrationItem, createItem, deleteCategory, deleteItem, listCategories, listCategoryItems, parseBulkItemActionInput, parseCategoryInput, parseCreateItemInput, parseIntegrationItemInput, parseUpdateItemInput, resolveLinkPreview, UNTAGGED_CATEGORY_ID, INTEGRATIONS_CATEGORY_ID, updateCategory, updateItem } from "./items";
+import { bulkItemAction, createCategory, createIntegrationItem, createItem, deleteCategory, deleteItem, listCategories, listCategoryItems, parseBulkItemActionInput, parseCategoryInput, parseCreateItemInput, parseIntegrationItemInput, parseUpdateItemInput, refreshItemPreview, resolveLinkPreview, UNTAGGED_CATEGORY_ID, INTEGRATIONS_CATEGORY_ID, updateCategory, updateItem } from "./items";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -462,5 +462,102 @@ describe("item mutations", () => {
 
     execute.mockResolvedValueOnce({ rows: [] });
     await expect(deleteItem({ execute } as Client, "user-1", "missing")).rejects.toThrowError("item_not_found");
+  });
+});
+
+describe("metadados do Instagram", () => {
+  const html = (title: string) => new Response(`<title>Instagram</title><meta property="og:title" content="${title}" /><meta property="og:image" content="https://cdn.example.com/a.jpg?x=1&amp;y=2" />`, { status: 200, headers: { "content-type": "text/html" } });
+  const post = "Ana on Instagram: &quot;Ideia de sala &#064;casa &#x1f600;\nsegunda linha&quot;";
+  const row = (name: string) => ({ id: "item-1", name, url: "https://www.instagram.com/p/abc/", image_url: null, favicon_url: null, observation: null, system_category: "integrations", created_at: "2026-09-11", updated_at: "2026-09-11", category_id: null, category_name: null, category_color: null });
+
+  it("usa a legenda como título e autor com legenda como observação", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => html(post)));
+
+    await expect(resolveLinkPreview("https://www.instagram.com/p/abc/")).resolves.toMatchObject({
+      title: "Ideia de sala @casa 😀 segunda linha",
+      observation: "Ana: Ideia de sala @casa 😀 segunda linha",
+      imageUrl: "https://cdn.example.com/a.jpg?x=1&y=2"
+    });
+  });
+
+  it("mantém o og:title de um perfil", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => html("Ana (&#064;ana) &#x2022; Instagram photos and videos")));
+
+    const preview = await resolveLinkPreview("https://www.instagram.com/ana/");
+
+    expect(preview.title).toBe("Ana (@ana) • Instagram photos and videos");
+    expect(preview.observation).toBeUndefined();
+  });
+
+  it.each([[null, "Ana: Ideia de sala @casa 😀 segunda linha"], ["meu texto", "meu texto"]])("grava a observação ao capturar, com texto %s", async (text, observation) => {
+    vi.stubGlobal("fetch", vi.fn(async () => html(post)));
+    const inserted: unknown[][] = [];
+    const execute = vi.fn(async (statement: { sql: string; args?: unknown[] }) => {
+      if (statement.sql.includes("INSERT INTO items")) inserted.push(statement.args ?? []);
+      return { rows: statement.sql.includes("WHERE i.id = ?") ? [row("x")] : [] };
+    });
+
+    await createIntegrationItem({ execute } as Client, "user-1", { url: "https://www.instagram.com/p/abc/", text });
+
+    expect(inserted[0]?.[6]).toBe(observation);
+  });
+
+  it.each([["instagram.com", "Ideia de sala @casa 😀 s"], ["Meu nome", undefined]])("renomeia somente item genérico: %s", async (current, renamed) => {
+    vi.stubGlobal("fetch", vi.fn(async () => html(post)));
+    const execute = vi.fn(async (statement: { sql: string }) => ({ rows: statement.sql.includes("RETURNING") ? [row(current)] : [] }));
+
+    const result = await refreshItemPreview({ execute } as Client, "user-1", "item-1");
+
+    expect(result.name).toBe(renamed);
+    expect(result.imageUrl).toBe("https://cdn.example.com/a.jpg?x=1&y=2");
+  });
+});
+
+describe("título e descrição por IA", () => {
+  const html = () => new Response(`<meta property="og:title" content="Ana on Instagram: &quot;Milho na brasa&quot;" /><meta property="og:description" content="10 likes - ana: &quot;Milho na brasa&quot;" />`, { status: 200, headers: { "content-type": "text/html" } });
+  const answer = (content: string) => ({ run: vi.fn(async () => ({ choices: [{ message: { content } }] })) });
+  const good = () => answer(JSON.stringify({ title: "Costelinha de milho", description: "Receita de milho na brasa." }));
+  const row = (name: string) => ({ id: "item-1", name, url: "https://www.instagram.com/p/abc/", image_url: null, favicon_url: null, observation: null, system_category: "integrations", created_at: "2026-09-11", updated_at: "2026-09-11", category_id: null, category_name: null, category_color: null });
+
+  async function capture(ai: { run: unknown }, text: string | null = null) {
+    const inserted: unknown[][] = [];
+    const execute = vi.fn(async (statement: { sql: string; args?: unknown[] }) => {
+      if (statement.sql.includes("INSERT INTO items")) inserted.push(statement.args ?? []);
+      return { rows: statement.sql.includes("WHERE i.id = ?") ? [row("x")] : [] };
+    });
+    await createIntegrationItem({ execute } as Client, "user-1", { url: "https://www.instagram.com/p/abc/", text }, ai as Ai);
+    return { name: inserted[0]?.[2], observation: inserted[0]?.[6] };
+  }
+
+  it("usa título e descrição do modelo", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => html()));
+
+    await expect(capture(good())).resolves.toEqual({ name: "Costelinha de milho", observation: "Receita de milho na brasa." });
+  });
+
+  it.each(["não é JSON", "{}"])("cai na legenda com resposta inválida: %s", async (content) => {
+    vi.stubGlobal("fetch", vi.fn(async () => html()));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(capture(answer(content))).resolves.toEqual({ name: "Milho na brasa", observation: "Ana: Milho na brasa" });
+  });
+
+  it("não chama o modelo quando há texto do usuário ou a página falha", async () => {
+    const ai = good();
+    vi.stubGlobal("fetch", vi.fn(async () => html()));
+    await capture(ai, "meu texto");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(`<meta property="og:title" content="Login • Instagram" />`, { status: 200, headers: { "content-type": "text/html" } })));
+    await expect(capture(ai)).resolves.toEqual({ name: "instagram.com", observation: null });
+
+    expect(ai.run).not.toHaveBeenCalled();
+  });
+
+  it.each([["Instagram", "Costelinha de milho"], ["Meu nome", undefined]])("conserta só item genérico: %s", async (current, renamed) => {
+    vi.stubGlobal("fetch", vi.fn(async () => html()));
+    const execute = vi.fn(async (statement: { sql: string }) => ({ rows: statement.sql.includes("RETURNING") ? [row(current)] : [] }));
+
+    const result = await refreshItemPreview({ execute } as Client, "user-1", "item-1", good() as unknown as Ai);
+
+    expect(result.name).toBe(renamed);
   });
 });
