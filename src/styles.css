@@ -72,8 +72,8 @@ h2 { margin-bottom: 8px; font-size: 1.2rem; }
 .action-cloud { position: relative; display: flex; width: 100%; height: 76px; align-items: center; justify-content: center; pointer-events: auto; }
 .cloud-action-slot { position: relative; z-index: 1; }
 .cloud-action-slot + .cloud-action-slot { margin-left: -10px; }
-.action-cloud > .cloud-action-slot:not(.cloud-action-slot--search):not(.cloud-action-slot--selection-toggle):not(.cloud-action-slot--bulk) { opacity: 1; transform: translateY(0); animation: action-cloud-arrival 680ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease; }
-.action-cloud-dock--hidden .action-cloud > .cloud-action-slot:not(.cloud-action-slot--search):not(.cloud-action-slot--selection-toggle):not(.cloud-action-slot--bulk) { opacity: 0; transform: translateY(calc(100% + var(--action-cloud-bottom-space))); }
+.action-cloud > .cloud-action-slot:not(.cloud-action-slot--search):not(.cloud-action-slot--selection-toggle):not(.cloud-action-slot--bulk):not(.cloud-action-slot--categorize) { opacity: 1; transform: translateY(0); animation: action-cloud-arrival 680ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease; }
+.action-cloud-dock--hidden .action-cloud > .cloud-action-slot:not(.cloud-action-slot--search):not(.cloud-action-slot--selection-toggle):not(.cloud-action-slot--bulk):not(.cloud-action-slot--categorize) { opacity: 0; transform: translateY(calc(100% + var(--action-cloud-bottom-space))); }
 .cloud-action-slot--search { position: absolute; inset-inline-start: 0; top: 50%; z-index: 1; opacity: 1; transform: translateY(-50%); animation: search-action-arrival 680ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease; }
 .action-cloud-dock--hidden .cloud-action-slot--search { opacity: 0; transform: translateY(-50%) translateX(calc(-100% - 24px)); }
 .cloud-action-slot--add { z-index: 2; }
@@ -90,20 +90,22 @@ h2 { margin-bottom: 8px; font-size: 1.2rem; }
 .icon-button--share { z-index: 1; color: var(--sky-700); }
 .icon-button--share svg { width: 22px; height: 22px; transform-box: fill-box; transform-origin: center; }
 .icon-button--share:hover svg { animation: share-shake 420ms ease-in-out; }
-.action-cloud > .cloud-action-slot--selection-toggle, .action-cloud > .cloud-action-slot--bulk { position: absolute; top: calc(50% - 29px); width: 58px; height: 58px; margin-left: 0; }
+.action-cloud > .cloud-action-slot--selection-toggle, .action-cloud > .cloud-action-slot--bulk, .action-cloud > .cloud-action-slot--categorize { position: absolute; top: calc(50% - 29px); width: 58px; height: 58px; margin-left: 0; }
 .action-cloud > .cloud-action-slot--selection-toggle { right: 0; z-index: 2; }
-.action-cloud > .cloud-action-slot--bulk { right: 68px; z-index: 2; }
+.action-cloud > .cloud-action-slot--bulk, .action-cloud > .cloud-action-slot--categorize { right: 68px; z-index: 2; }
 .action-cloud > .cloud-action-slot--selection-toggle { animation: selection-action-arrival 680ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .action-cloud > .cloud-action-slot--selection-toggle-closing { animation: selection-action-departure 200ms cubic-bezier(0.7, 0, 0.84, 0) both; pointer-events: none; }
-.action-cloud > .cloud-action-slot--bulk { animation: bulk-action-arrival 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.action-cloud > .cloud-action-slot--bulk, .action-cloud > .cloud-action-slot--categorize { animation: bulk-action-arrival 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .action-cloud > .cloud-action-slot--bulk-closing { animation: bulk-action-departure 160ms cubic-bezier(0.7, 0, 0.84, 0) both; pointer-events: none; }
+/* No celular não cabe ao lado da mão sem cobrir o compartilhar: fica em cima dela. */
+@media (max-width: 639px) { .action-cloud > .cloud-action-slot--categorize { top: calc(50% - 97px); right: 0; } }
 .icon-button--selection-toggle { width: 58px; height: 58px; }
 .icon-button--selection-toggle svg { width: 22px; height: 22px; transform-box: fill-box; transform-origin: center; }
 .icon-button--selection-toggle:hover svg, .icon-button--selection-toggle:focus-visible svg { animation: pointer-pan 420ms cubic-bezier(0.16, 1, 0.3, 1); }
 .icon-button--bulk { width: 58px; height: 58px; }
 .icon-button--bulk svg { width: 22px; height: 22px; transform-box: fill-box; transform-origin: center; }
 .icon-button--bulk:hover svg, .icon-button--bulk:focus-visible svg { animation: pointer-pan 420ms cubic-bezier(0.16, 1, 0.3, 1); }
-.action-cloud-dock--hidden .action-cloud > .cloud-action-slot--bulk { transform: translateY(calc(100% + var(--action-cloud-bottom-space))); }
+.action-cloud-dock--hidden .action-cloud > .cloud-action-slot--bulk, .action-cloud-dock--hidden .action-cloud > .cloud-action-slot--categorize { transform: translateY(calc(100% + var(--action-cloud-bottom-space))); }
 .action-cloud-dock--hidden .action-cloud > .cloud-action-slot--selection-toggle { transform: none; }
 .dropdown-menu { --dropdown-menu-x: -50%; position: absolute; bottom: calc(100% + 14px); left: 50%; z-index: 30; width: min(214px, calc(100vw - 24px)); padding: 10px; border: 1px solid #bae6fd; border-radius: 18px; color: var(--sky-900); background: #f0f9ff; box-shadow: 0 18px 36px oklch(0.08 0.04 245 / .25), inset 0 1px 0 white; transform: translateX(var(--dropdown-menu-x)); transform-origin: bottom center; animation: dropdown-menu-open 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dropdown-menu--closing { pointer-events: none; animation: dropdown-menu-close 160ms ease-in both; }
@@ -122,6 +124,7 @@ h2 { margin-bottom: 8px; font-size: 1.2rem; }
 .badge { display: inline-flex; min-height: 22px; flex: 0 0 auto; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0 7px; font-size: .68rem; font-weight: 750; letter-spacing: .04em; line-height: 1.1; text-align: center; white-space: nowrap; }
 .badge--default { color: var(--sky-700); background: #e0f2fe; }
 .badge--slate { color: #475569; background: #e2e8f0; }
+.badge--red { color: var(--red-700); background: #fecaca; }
 .dropdown-menu-account-info { display: flex; min-height: 44px; align-items: center; gap: 10px; margin-inline: -10px; border-radius: 0; padding: 8px 18px; color: var(--sky-900); background: #e0f2fe; }
 .dropdown-menu-account-copy { display: grid; min-width: 0; gap: 2px; }
 .dropdown-menu-account-name { min-width: 0; overflow: hidden; font-size: .8rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
@@ -578,6 +581,18 @@ h2 { margin-bottom: 8px; font-size: 1.2rem; }
 .item-delete-confirm:focus-visible { outline-color: var(--red-700); }
 .item-delete-confirm svg { width: 16px; height: 16px; }
 .bulk-action-dialog { max-height: min(86dvh, 620px); }
+@media (min-width: 640px) { .categorize-dialog { width: min(100%, 640px); } }
+.categorize-group { display: grid; gap: 4px; border: 1px solid var(--category-color); border-radius: 14px; padding: 8px 6px 6px; color: var(--category-ink); background: var(--category-bg); }
+.categorize-group .share-category-option, .categorize-group .share-category-copy small { color: var(--category-ink); }
+.categorize-group .share-category-option:hover { border-color: var(--category-color); }
+.categorize-group .share-category-option--disabled:hover { border-color: transparent; }
+.categorize-group { transition: box-shadow 200ms ease; }
+.categorize-group--moving { box-shadow: 0 0 0 2px var(--category-color); }
+.categorize-group .share-category-option { transition: opacity 280ms ease, transform 180ms var(--control-ease), background-color 180ms ease, border-color 180ms ease; }
+.categorize-group-status { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: .7rem; font-weight: 700; }
+.categorize-group-status svg { width: 14px; height: 14px; }
+.categorize-group-heading { display: flex; align-items: center; gap: 9px; margin: 0; padding: 0 10px; font-size: .82rem; font-weight: 800; }
+.categorize-group .share-category-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bulk-action-dialog .item-delete-heading-icon { color: var(--sky-700); background: #e0f2fe; }
 .bulk-action-actions .button-action { width: 100%; height: 44px; min-height: 44px; margin-top: 0; }
 .bulk-destination-list { display: grid; max-height: 280px; gap: 5px; overflow-y: auto; padding: 2px; }

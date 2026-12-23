@@ -81,6 +81,12 @@ export interface BulkItemActionResponse {
   categories: CategorySummary[];
 }
 
+export interface CategorySuggestion {
+  itemId: string;
+  categoryId: string | null;
+  categoryName: string;
+}
+
 export interface SharedCategorySummary {
   id: string;
   name: string;

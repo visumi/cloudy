@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import packageJson from "../../../package.json";
 import { CloudActionCloud } from "./CloudActionCloud";
@@ -126,5 +126,19 @@ describe("CloudActionCloud", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("categorização automática", () => {
+  it("mostra o botão só quando disponível e fora da seleção", () => {
+    cleanup();
+    const onCategorize = vi.fn();
+    const { rerender } = render(<CloudActionCloud categorizeAvailable onCategorize={onCategorize} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Categorizar automaticamente" }));
+    expect(onCategorize).toHaveBeenCalledOnce();
+    rerender(<CloudActionCloud categorizeAvailable selectionMode />);
+    expect(screen.queryByRole("button", { name: "Categorizar automaticamente" })).toBeNull();
+    cleanup();
   });
 });

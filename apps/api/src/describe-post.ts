@@ -13,13 +13,26 @@ export interface PostDescription {
 export async function describePost(ai: Ai | undefined, url: string, caption: string | null, imageUrl: string | null): Promise<PostDescription | null> {
   if (!ai || (!caption && !imageUrl)) return null;
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const timedOut = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
   try {
-    return await Promise.race([askModel(ai, url, caption, imageUrl, signal), timedOut]);
+    return await withTimeout(askModel(ai, url, caption, imageUrl, signal), signal);
   } catch (error) {
     console.error("Failed to describe post", { error: error instanceof Error ? error.message : "unknown_error" });
     return null;
   }
+}
+
+export function withTimeout<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return Promise.race([promise, new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)))]);
+}
+
+export async function askJson(ai: Ai, system: string, content: unknown, maxTokens: number): Promise<Record<string, unknown>> {
+  const result = await ai.run(MODEL as keyof AiModels, {
+    messages: [{ role: "system", content: system }, { role: "user", content }],
+    max_completion_tokens: maxTokens,
+    chat_template_kwargs: { enable_thinking: false },
+    response_format: { type: "json_object" }
+  } as never) as { choices?: Array<{ message?: { content?: string } }> };
+  return JSON.parse(result.choices?.[0]?.message?.content ?? "") as Record<string, unknown>;
 }
 
 async function askModel(ai: Ai, url: string, caption: string | null, imageUrl: string | null, signal: AbortSignal): Promise<PostDescription | null> {
@@ -27,13 +40,7 @@ async function askModel(ai: Ai, url: string, caption: string | null, imageUrl: s
   if (!caption && !image) return null;
   const content: unknown[] = [{ type: "text", text: `Link: ${url}\nLegenda: ${caption?.slice(0, MAX_CAPTION_LENGTH) ?? "(sem legenda)"}` }];
   if (image) content.push({ type: "image_url", image_url: { url: image } });
-  const result = await ai.run(MODEL as keyof AiModels, {
-    messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content }],
-    max_completion_tokens: 600,
-    chat_template_kwargs: { enable_thinking: false },
-    response_format: { type: "json_object" }
-  } as never) as { choices?: Array<{ message?: { content?: string } }> };
-  const answer = JSON.parse(result.choices?.[0]?.message?.content ?? "") as Partial<PostDescription>;
+  const answer = await askJson(ai, SYSTEM_PROMPT, content, 600);
   const title = typeof answer.title === "string" ? answer.title.replace(/\s+/g, " ").trim() : "";
   const description = typeof answer.description === "string" ? answer.description.replace(/\s+/g, " ").trim() : "";
   return title && description ? { title, description } : null;

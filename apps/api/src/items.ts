@@ -5,7 +5,7 @@ import { type DbRow, HttpError, readDbString } from "./shared";
 const PREVIEW_TIMEOUT_MS = 5000;
 const PREVIEW_BODY_LIMIT = 256 * 1024;
 const PREVIEW_REFRESH_INTERVAL_HOURS = 6;
-const MAX_CATEGORIES_PER_USER = 15;
+export const MAX_CATEGORIES_PER_USER = 15;
 export const MAX_ITEMS_PER_CATEGORY = 100;
 const MAX_ITEM_NAME_LENGTH = 24;
 const MAX_CATEGORY_NAME_LENGTH = 12;

@@ -13,9 +13,11 @@ import { SharedCategoriesDialog } from "../sharing/SharedCategoriesDialog";
 import { CommandPalette } from "../search/CommandPalette";
 import { ItemDetail } from "../items/ItemGraph";
 import { BulkActionDialog } from "../items/BulkActionDialog";
+import { CategorizeDialog } from "../items/CategorizeDialog";
 import { EMPTY_CATEGORY_COLOR } from "../items/category-colors";
 import { useMascotVariant } from "./use-mascot-variant";
 import type { BulkItemActionPayload, BulkItemActionResponse, CategoriesResponse, CategoryRecentItem, CategorySummary, CloudyItem, ItemsResponse } from "../../types/api";
+import { INTEGRATIONS_CATEGORY_ID } from "../../types/api";
 
 const CloudMascot = lazy(() => import("./CloudMascot").then(({ CloudMascot: Mascot }) => ({ default: Mascot })));
 const UNTAGGED_CATEGORY_ID = "__untagged__";
@@ -72,6 +74,8 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
   const [bulkActionMode, setBulkActionMode] = useState<"move" | "delete" | null>(null);
   const [isBulkActionClosing, setIsBulkActionClosing] = useState(false);
+  const [isCategorizeOpen, setIsCategorizeOpen] = useState(false);
+  const [isCategorizeClosing, setIsCategorizeClosing] = useState(false);
   const [categoryItems, setCategoryItems] = useState<Record<string, CloudyItem[]>>({});
   const [categoryItemsLoading, setCategoryItemsLoading] = useState(false);
   const [categoryItemsError, setCategoryItemsError] = useState<string | null>(null);
@@ -88,8 +92,8 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
   const itemDeleteClosingStartedRef = useRef(false);
   const categoryCacheRefreshGenerationRef = useRef(0);
   const mascotRefreshingRef = useRef(false);
-  const isActionCloudSuppressed = bulkActionMode !== null || isBulkActionClosing || isItemDialogOpen || isItemDialogClosing || detailItem !== null || isItemDeleteOpen || isItemDeleteClosing || isTagManagerOpen || isIntegrationDialogOpen || isIntegrationDialogClosing || isAccessAdminOpen || isAccessAdminClosing || isShareDialogOpen || isShareDialogClosing || sharedShareId !== null || isSharedDialogClosing || isSearchOpen;
-  const isModalOpen = bulkActionMode !== null || isBulkActionClosing || isItemDialogOpen || isItemDialogClosing || detailItem !== null || isItemDeleteOpen || isItemDeleteClosing || isTagManagerOpen || isIntegrationDialogOpen || isIntegrationDialogClosing || isAccessAdminOpen || isAccessAdminClosing || isShareDialogOpen || isShareDialogClosing || sharedShareId !== null || isSharedDialogClosing || isSearchOpen;
+  const isActionCloudSuppressed = isCategorizeOpen || isCategorizeClosing || bulkActionMode !== null || isBulkActionClosing || isItemDialogOpen || isItemDialogClosing || detailItem !== null || isItemDeleteOpen || isItemDeleteClosing || isTagManagerOpen || isIntegrationDialogOpen || isIntegrationDialogClosing || isAccessAdminOpen || isAccessAdminClosing || isShareDialogOpen || isShareDialogClosing || sharedShareId !== null || isSharedDialogClosing || isSearchOpen;
+  const isModalOpen = isCategorizeOpen || isCategorizeClosing || bulkActionMode !== null || isBulkActionClosing || isItemDialogOpen || isItemDialogClosing || detailItem !== null || isItemDeleteOpen || isItemDeleteClosing || isTagManagerOpen || isIntegrationDialogOpen || isIntegrationDialogClosing || isAccessAdminOpen || isAccessAdminClosing || isShareDialogOpen || isShareDialogClosing || sharedShareId !== null || isSharedDialogClosing || isSearchOpen;
   const photoURL = user?.photoURL ?? profile?.picture;
   const email = user?.email ?? profile?.email;
   const selectedCategory = categories.find((category) => category.id === selectedCategoryId) ?? null;
@@ -390,6 +394,14 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
     if (searchItemsLoadedRef.current) void loadSearchItems({ background: true, force: true });
   }, [categoryItems, invalidateItemRequests, loadCategories, loadSearchItems, revalidateLoadedCategoryItems]);
 
+  const handleCategorized = useCallback((count: number) => {
+    invalidateItemRequests();
+    showSavedMessage(setSavedMessage, `${count} ${count === 1 ? "item movido" : "itens movidos"}.`);
+    void loadCategories({ background: true });
+    void revalidateLoadedCategoryItems(Object.keys(categoryItems));
+    if (searchItemsLoadedRef.current) void loadSearchItems({ background: true, force: true });
+  }, [categoryItems, invalidateItemRequests, loadCategories, loadSearchItems, revalidateLoadedCategoryItems]);
+
   const openBulkMove = useCallback(() => { if (selectedItems.length > 0) setBulkActionMode("move"); }, [selectedItems.length]);
   const openBulkDelete = useCallback(() => { if (selectedItems.length > 0) setBulkActionMode("delete"); }, [selectedItems.length]);
 
@@ -513,10 +525,11 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
         </ItemGraph>
       </section>
       <aside className={`action-cloud-dock${isActionCloudSuppressed ? " action-cloud-dock--hidden" : ""}`} aria-label="Ações do Cloudy" aria-hidden={isActionCloudSuppressed}>
-        <CloudActionCloud email={email} name={profile?.name} onSignOut={signOutUser} photoURL={photoURL} disabled={isActionCloudSuppressed} isOwner={profile?.role === "owner"} selectionAvailable={selectedCategory !== null} selectionMode={selectionMode} selectedCount={selectedItemIds.length} onSelectionToggle={toggleSelectionMode} onSelectAll={selectAllItems} onBulkMove={openBulkMove} onBulkDelete={openBulkDelete} onAddLink={() => { setEditingItem(null); setIsItemDialogOpen(true); }} onSearch={openSearch} onTagsOpen={() => setIsTagManagerOpen(true)} onIntegrationsOpen={() => setIsIntegrationDialogOpen(true)} onAccessOpen={() => setIsAccessAdminOpen(true)} onShareOpen={() => setIsShareDialogOpen(true)} />
+        <CloudActionCloud email={email} name={profile?.name} onSignOut={signOutUser} photoURL={photoURL} disabled={isActionCloudSuppressed} isOwner={profile?.role === "owner"} selectionAvailable={selectedCategory !== null} selectionMode={selectionMode} selectedCount={selectedItemIds.length} onSelectionToggle={toggleSelectionMode} onSelectAll={selectAllItems} onBulkMove={openBulkMove} onBulkDelete={openBulkDelete} categorizeAvailable={selectedCategoryId === INTEGRATIONS_CATEGORY_ID && visibleItems.length > 0} onCategorize={() => setIsCategorizeOpen(true)} onAddLink={() => { setEditingItem(null); setIsItemDialogOpen(true); }} onSearch={openSearch} onTagsOpen={() => setIsTagManagerOpen(true)} onIntegrationsOpen={() => setIsIntegrationDialogOpen(true)} onAccessOpen={() => setIsAccessAdminOpen(true)} onShareOpen={() => setIsShareDialogOpen(true)} />
       </aside>
       {savedMessage && <p className="workspace-toast" role="status">{savedMessage}</p>}
       <BulkActionDialog open={bulkActionMode !== null} mode={bulkActionMode ?? "move"} items={selectedItems} sourceCategory={selectedCategory ?? { id: "", name: "", color: "", itemCount: 0, recentItems: [] }} categories={categories} onClose={() => setBulkActionMode(null)} onConfirm={(categoryId) => performBulkAction(bulkActionMode === "delete" ? { action: "delete", itemIds: selectedItemIds, sourceCategoryId: selectedCategoryId ?? "" } : { action: "move", itemIds: selectedItemIds, sourceCategoryId: selectedCategoryId ?? "", categoryId: categoryId === "__untagged__" ? null : categoryId ?? null })} onClosingChange={handleBulkActionClosingChange} />
+      <CategorizeDialog open={isCategorizeOpen} items={categoryItems[INTEGRATIONS_CATEGORY_ID] ?? []} categories={managedCategories} onClose={() => setIsCategorizeOpen(false)} onMoved={handleCategorized} onClosingChange={setIsCategorizeClosing} />
       <ItemDialog open={isItemDialogOpen} item={editingItem} categoryOptions={managedCategories} onClose={() => setIsItemDialogOpen(false)} onSaved={handleItemSaved} onClosingChange={handleItemDialogClosingChange} />
       <ItemDeleteDialog open={isItemDeleteOpen} item={deletingItem} onClose={() => setIsItemDeleteOpen(false)} onDeleted={handleItemDeleted} onClosingChange={handleItemDeleteClosingChange} />
       <TagManagerDialog open={isTagManagerOpen} categories={managedCategories} onClose={() => setIsTagManagerOpen(false)} onCategoriesChange={handleCategoriesChange} />

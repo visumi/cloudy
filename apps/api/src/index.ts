@@ -1,4 +1,5 @@
 import { authenticate, createAccessGrant, deleteAccessGrant, listAccessGrants, requireOwner, resolveAuthenticatedUser, updateAccessGrant, upsertUser } from "./access";
+import { suggestCategories } from "./categorize";
 import { bulkItemAction, createCategory, createIntegrationItem, createItem, deleteCategory, deleteItem, listCategories, listCategoryItems, listItems, previewItem, refreshCategoryItemPreviews, refreshItemPreview, updateCategory, updateItem } from "./items";
 import { authenticateShortcutToken, createShortcutToken, getShortcutToken, revokeShortcutToken } from "./integration-tokens";
 import { connectDiscord, disconnectDiscord, getDiscordConnection, touchDiscordConnection } from "./discord-connections";
@@ -20,6 +21,7 @@ export interface RequestDependencies {
   updateItem?: typeof updateItem;
   deleteItem?: typeof deleteItem;
   bulkItemAction?: typeof bulkItemAction;
+  suggestCategories?: typeof suggestCategories;
   previewItem: typeof previewItem;
   refreshItemPreview?: typeof refreshItemPreview;
   refreshCategoryItemPreviews?: typeof refreshCategoryItemPreviews;
@@ -45,7 +47,7 @@ export interface RequestDependencies {
   deleteAccessGrant?: typeof deleteAccessGrant;
   fetchMascotWeather?: typeof fetchMascotWeather;
 }
-const defaultDependencies: RequestDependencies = { authenticate, createDatabaseClient, resolveAuthenticatedUser, upsertUser, listItems, listCategoryItems, createItem, updateItem, deleteItem, bulkItemAction, previewItem, refreshItemPreview, refreshCategoryItemPreviews, listCategories, createCategory, updateCategory, deleteCategory, createIntegrationItem, authenticateShortcutToken, createShortcutToken, getShortcutToken, revokeShortcutToken, connectDiscord, getDiscordConnection, touchDiscordConnection, disconnectDiscord, createShare, getShare, importShare, listAccessGrants, createAccessGrant, updateAccessGrant, deleteAccessGrant, fetchMascotWeather };
+const defaultDependencies: RequestDependencies = { authenticate, createDatabaseClient, resolveAuthenticatedUser, upsertUser, listItems, listCategoryItems, createItem, updateItem, deleteItem, bulkItemAction, suggestCategories, previewItem, refreshItemPreview, refreshCategoryItemPreviews, listCategories, createCategory, updateCategory, deleteCategory, createIntegrationItem, authenticateShortcutToken, createShortcutToken, getShortcutToken, revokeShortcutToken, connectDiscord, getDiscordConnection, touchDiscordConnection, disconnectDiscord, createShare, getShare, importShare, listAccessGrants, createAccessGrant, updateAccessGrant, deleteAccessGrant, fetchMascotWeather };
 
 export default { fetch: (request: Request, env: Env, ctx: ExecutionContext) => handleRequest(request, env, defaultDependencies, ctx) } satisfies ExportedHandler<Env>;
 
@@ -139,6 +141,9 @@ export async function handleRequest(request: Request, env: Env, dependencies: Re
     }
     if (request.method === "POST" && url.pathname === "/items/bulk-actions") {
       return json(await (dependencies.bulkItemAction ?? defaultDependencies.bulkItemAction!)(db, user.uid, await readRequestJson(request)), 200, corsHeaders);
+    }
+    if (request.method === "POST" && url.pathname === "/items/categorize") {
+      return json(await (dependencies.suggestCategories ?? defaultDependencies.suggestCategories!)(db, user.uid, env.AI), 200, corsHeaders);
     }
     const itemMatch = url.pathname.match(/^\/items\/([^/]+)$/);
     if (itemMatch && request.method === "PATCH") {

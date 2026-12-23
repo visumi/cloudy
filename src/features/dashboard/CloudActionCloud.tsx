@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { ArrowLeftRight, Blocks, CircleUser, Ellipsis, Hand, LayersPlus, LogOut, Plus, Pointer, Search, Settings, Share2, ShieldCheck, Tags, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Blocks, CircleUser, Ellipsis, Hand, LayersPlus, LogOut, Plus, Pointer, Search, Settings, Share2, ShieldCheck, Tags, Trash2, WandSparkles, type LucideIcon } from "lucide-react";
 import packageJson from "../../../package.json";
 import { Badge } from "../../components/ui/badge";
 import { DropdownMenu, DropdownMenuItem } from "../../components/ui/dropdown-menu";
@@ -22,6 +22,8 @@ interface CloudActionCloudProps {
   onSelectAll?: () => void;
   onBulkMove?: () => void;
   onBulkDelete?: () => void;
+  categorizeAvailable?: boolean;
+  onCategorize?: () => void;
   onSignOut?: () => Promise<void>;
   onMenuOpenChange?: (isOpen: boolean) => void;
   photoURL?: string | null;
@@ -43,7 +45,7 @@ const cloudMenus: Record<CloudMenu, { items: CloudMenuItem[]; title: string }> =
   bulk: { title: "Ações em massa", items: [] }
 };
 
-export function CloudActionCloud({ email, name, onAddLink, onSearch, onTagsOpen, onIntegrationsOpen, onAccessOpen, onShareOpen, onSignOut, onMenuOpenChange, photoURL, disabled = false, isOwner = false, selectionMode = false, selectionAvailable = false, selectedCount = 0, onSelectionToggle, onSelectAll, onBulkMove, onBulkDelete }: CloudActionCloudProps) {
+export function CloudActionCloud({ email, name, onAddLink, onSearch, onTagsOpen, onIntegrationsOpen, onAccessOpen, onShareOpen, onSignOut, onMenuOpenChange, photoURL, disabled = false, isOwner = false, selectionMode = false, selectionAvailable = false, selectedCount = 0, onSelectionToggle, onSelectAll, onBulkMove, onBulkDelete, categorizeAvailable = false, onCategorize }: CloudActionCloudProps) {
   const [openMenu, setOpenMenu] = useState<CloudMenu | null>(null);
   const [closingMenu, setClosingMenu] = useState<CloudMenu | null>(null);
   const [selectionToggleMounted, setSelectionToggleMounted] = useState(selectionAvailable);
@@ -183,6 +185,11 @@ export function CloudActionCloud({ email, name, onAddLink, onSearch, onTagsOpen,
       {bulkActionMounted && <div className={`cloud-action-slot cloud-action-slot--bulk${bulkActionClosing ? " cloud-action-slot--bulk-closing" : ""}`}>
         <IconButton tone="settings" className="icon-button--bulk" label={`Ações para ${selectedCount} ${selectedCount === 1 ? "item" : "itens"} selecionados`} aria-haspopup="menu" aria-expanded={openMenu === "bulk"} aria-controls="cloud-action-menu-bulk" disabled={disabled} onClick={() => toggleMenu("bulk")}>
           <Ellipsis aria-hidden="true" strokeWidth={2.3} />
+        </IconButton>
+      </div>}
+      {categorizeAvailable && !selectionMode && <div className="cloud-action-slot cloud-action-slot--categorize">
+        <IconButton tone="settings" className="icon-button--bulk" label="Categorizar automaticamente" aria-haspopup="dialog" disabled={disabled} onClick={() => { closeMenu(); onCategorize?.(); }}>
+          <WandSparkles aria-hidden="true" strokeWidth={2.1} />
         </IconButton>
       </div>}
       {selectionToggleMounted && <div className={`cloud-action-slot cloud-action-slot--selection-toggle${selectionToggleClosing ? " cloud-action-slot--selection-toggle-closing" : ""}`}>
