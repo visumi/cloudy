@@ -3,6 +3,7 @@ import { HttpError } from "./shared";
 import { createShare, importShare, parseCreateShareInput, parseImportShareInput } from "./shares";
 
 describe("compartilhamento", () => {
+  const batched: Array<{ sql: string; args: unknown[] }> = [];
   it("valida categorias únicas para criação", () => {
     expect(parseCreateShareInput({ categoryIds: ["a", " b "] })).toEqual({ categoryIds: ["a", "b"] });
     expect(() => parseCreateShareInput({ categoryIds: ["a", "a"] })).toThrowError(HttpError);
@@ -23,6 +24,7 @@ describe("compartilhamento", () => {
         if (statement.sql.includes("FROM items")) return { rows: [{ name: "Referência", url: "https://example.com", image_url: null, favicon_url: null, observation: "Nota" }] };
         return { rows: [] };
       },
+      batch: async (batch: unknown[]) => { batched.push(...batch as Array<{ sql: string; args: unknown[] }>); return []; },
       commit: async () => undefined,
       close: () => undefined
     };
@@ -30,12 +32,13 @@ describe("compartilhamento", () => {
     await expect(createShare(db, "user-1", { categoryIds: ["category-1"] })).resolves.toEqual({ shareId: expect.any(String) });
     expect(statements.find((statement) => statement.sql.includes("FROM categories"))?.sql).toContain("EXISTS");
     expect(statements.some((statement) => statement.sql.includes("INSERT INTO share_categories"))).toBe(true);
-    expect(statements.some((statement) => statement.sql.includes("INSERT INTO share_items"))).toBe(true);
+    expect(batched.some((statement) => statement.sql.includes("INSERT INTO share_items"))).toBe(true);
   });
 
   it("rejeita categoria sem itens", async () => {
     const transaction = {
       execute: async (statement: { sql: string }) => statement.sql.includes("FROM categories") ? { rows: [] } : { rows: [] },
+      batch: async (batch: unknown[]) => { batched.push(...batch as Array<{ sql: string; args: unknown[] }>); return []; },
       commit: async () => undefined,
       close: () => undefined
     };
@@ -53,6 +56,7 @@ describe("compartilhamento", () => {
         if (statement.sql.includes("FROM share_items")) return { rows: [{ id: "shared-item-1", name: "Referência", url: "https://example.com", image_url: null, favicon_url: null, observation: null }] };
         return { rows: [] };
       },
+      batch: async (batch: unknown[]) => { batched.push(...batch as Array<{ sql: string; args: unknown[] }>); return []; },
       commit: async () => undefined,
       close: () => undefined
     };
@@ -60,6 +64,7 @@ describe("compartilhamento", () => {
     const result = await importShare(db, "user-2", "share-1", { shareCategoryIds: ["shared-category-1"] });
     expect(result.categories).toHaveLength(1);
     expect(result.categories[0]).toMatchObject({ name: "Ideias", itemCount: 1 });
+    expect(batched.filter((statement) => statement.sql.includes("INSERT INTO items"))).toHaveLength(1);
   });
 
   it("não importa uma categoria compartilhada sem itens", async () => {
@@ -69,6 +74,7 @@ describe("compartilhamento", () => {
         if (statement.sql.includes("FROM share_categories")) return { rows: [] };
         return { rows: [] };
       },
+      batch: async (batch: unknown[]) => { batched.push(...batch as Array<{ sql: string; args: unknown[] }>); return []; },
       commit: async () => undefined,
       close: () => undefined
     };

@@ -137,8 +137,12 @@ describe("categorização automática", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Categorizar automaticamente" }));
     expect(onCategorize).toHaveBeenCalledOnce();
+    vi.useFakeTimers();
     rerender(<CloudActionCloud categorizeAvailable selectionMode />);
+    expect(screen.getByRole("button", { name: "Categorizar automaticamente" }).parentElement).toHaveClass("cloud-action-slot--categorize-closing");
+    act(() => { vi.advanceTimersByTime(220); });
     expect(screen.queryByRole("button", { name: "Categorizar automaticamente" })).toBeNull();
+    vi.useRealTimers();
     cleanup();
   });
 });

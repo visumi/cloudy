@@ -20,9 +20,13 @@ vi.mock("./CloudMascot", () => ({
 vi.mock("./use-mascot-variant", () => ({ useMascotVariant: () => "default" }));
 vi.mock("../items/ItemGraph", () => ({
   FallbackImage: ({ alt, className }: { alt: string; className: string }) => <img alt={alt} className={className} />,
-  ItemGraph: ({ children, categories, items, onCategorySelect, onItemSelect }: { children: ReactNode; categories?: Array<{ id: string; name: string; itemCount: number; recentItems: Array<{ name: string }> }>; items?: Array<{ id: string; name: string; url?: string; imageUrl?: null; faviconUrl?: null; observation?: null; category?: { id: string; name: string; color: string } | null; createdAt?: string; updatedAt?: string }>; onCategorySelect?: (id: string) => void; onItemSelect?: (item: { id: string; name: string; url: string; imageUrl: null; faviconUrl: null; observation: null; category: { id: string; name: string; color: string } | null; createdAt: string; updatedAt: string }) => void }) => (
+  ItemGraph: ({ children, categories, items, onCategorySelect, onItemSelect, page = 0, pageCount = 1, onPageChange, selectedItemIds = [], onItemToggle }: { page?: number; pageCount?: number; onPageChange?: (page: number) => void; selectedItemIds?: string[]; onItemToggle?: (item: { id: string }) => void; children: ReactNode; categories?: Array<{ id: string; name: string; itemCount: number; recentItems: Array<{ name: string }> }>; items?: Array<{ id: string; name: string; url?: string; imageUrl?: null; faviconUrl?: null; observation?: null; category?: { id: string; name: string; color: string } | null; createdAt?: string; updatedAt?: string }>; onCategorySelect?: (id: string) => void; onItemSelect?: (item: { id: string; name: string; url: string; imageUrl: null; faviconUrl: null; observation: null; category: { id: string; name: string; color: string } | null; createdAt: string; updatedAt: string }) => void }) => (
     <div>
       {children}
+      {pageCount > 1 && <p>Página {page + 1} de {pageCount}; marcados: {items?.filter((item) => selectedItemIds.includes(item.id)).length}</p>}
+      {pageCount > 1 && <button type="button" onClick={() => onPageChange?.(page - 1)}>Voltar página</button>}
+      {pageCount > 1 && <button type="button" onClick={() => onPageChange?.(page + 1)}>Avançar página</button>}
+      {pageCount > 1 && items?.[0] && <button type="button" onClick={() => onItemToggle?.(items[0])}>Marcar primeiro</button>}
       <ul aria-label="Coleções no grafo">{categories?.map((category) => <li key={category.id}>{category.name}: {category.itemCount} {category.itemCount === 1 ? "item" : "itens"}; recentes: {category.recentItems.map((item) => item.name).join(", ")}</li>)}</ul>
       <ul aria-label="Itens no grafo">{items?.map((item) => <li key={item.id}>{item.name}</li>)}</ul>
       {items?.map((item) => <button key={`open-${item.id}`} type="button" onClick={() => onItemSelect?.({ url: "https://example.com/item", imageUrl: null, faviconUrl: null, observation: null, category: null, createdAt: "2026-09-13T15:00:00.000Z", updatedAt: "2026-09-13T15:00:00.000Z", ...item })}>Abrir item {item.name}</button>)}
@@ -334,5 +338,40 @@ describe("CloudyShell", () => {
 
     await waitFor(() => expect(screen.queryByText(/Vazio: 1 item/)).not.toBeInTheDocument());
     expect(screen.getByRole("status")).toHaveTextContent("Item excluído da sua nuvem.");
+  });
+
+  it("pagina de 48 em 48 e seleciona tudo somente da página atual, mantendo a seleção ao trocar", async () => {
+    const many = Array.from({ length: 100 }, (_, index) => ({ id: `item-${index}`, name: `Item ${index}`, createdAt: new Date(Date.UTC(2026, 0, 1, 0, 100 - index)).toISOString() }));
+    mockedApiRequest.mockImplementation((path) => {
+      if (path === "/categories") return Promise.resolve({ categories: [{ id: "category-1", name: "Ideias", color: "#A78BFA", itemCount: 100, recentItems: [] }] });
+      if (path === "/items/bulk-actions") return new Promise(() => undefined);
+      return Promise.resolve({ items: many });
+    });
+    vi.mocked(refreshCategoryItemPreviews).mockResolvedValue({ items: [] });
+    render(<CloudyShell />);
+    const shown = () => within(screen.getByRole("list", { name: "Itens no grafo" })).getAllByRole("listitem");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir coleção Ideias" }));
+    await screen.findByText("Página 1 de 3; marcados: 0");
+    expect(shown()).toHaveLength(48);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ativar seleção de itens" }));
+    fireEvent.click(screen.getByRole("button", { name: "Marcar primeiro" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ações para 1 item selecionados" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Selecionar tudo" }));
+    expect(screen.getByRole("menuitem", { name: "Mover 48 itens" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Avançar página" }));
+    expect(screen.getByText("Página 2 de 3; marcados: 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Ações para 48 itens/ }));
+    if (!screen.queryByRole("menuitem", { name: "Selecionar tudo" })) fireEvent.click(screen.getByRole("button", { name: /Ações para 48 itens/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Selecionar tudo" }));
+    expect(screen.getByRole("menuitem", { name: "Mover 96 itens" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Avançar página" }));
+    expect(shown()).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Voltar página" }));
+    fireEvent.click(screen.getByRole("button", { name: "Voltar página" }));
+    expect(screen.getByText("Página 1 de 3; marcados: 48")).toBeInTheDocument();
   });
 });

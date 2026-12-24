@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Blocks, Check, Copy, EllipsisVertical, Ghost, Globe, NotepadText, Pencil, Trash2, X } from "lucide-react";
+import { ArrowLeft, Blocks, Check, ChevronLeft, ChevronRight, Copy, EllipsisVertical, Ghost, Globe, NotepadText, Pencil, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { useMobileDrawerBodyLock, useMobileDrawerGesture } from "../../components/ui/mobile-drawer";
 import { INTEGRATIONS_CATEGORY_ID, type CategorySummary, type CloudyItem } from "../../types/api";
@@ -53,6 +53,9 @@ interface ItemGraphProps {
   selectedItemIds?: string[];
   onItemToggle?: (item: CloudyItem) => void;
   activeItemId?: string | null;
+  page?: number;
+  pageCount?: number;
+  onPageChange?: (page: number) => void;
   children: ReactNode;
 }
 
@@ -62,7 +65,7 @@ const OVERVIEW_GRAPH_TRANSITION_DURATION = 320;
 
 type GraphViewTransition = "overview" | "to-category" | "category" | "to-overview";
 
-export function ItemGraph({ categories, items, selectedCategory, isLoading, error, onRetry, onAddLink, onCategorySelect, onCategoryBack, onItemSelect, selectionMode = false, selectedItemIds = [], onItemToggle, activeItemId = null, children }: ItemGraphProps) {
+export function ItemGraph({ categories, items, selectedCategory, isLoading, error, onRetry, onAddLink, onCategorySelect, onCategoryBack, onItemSelect, selectionMode = false, selectedItemIds = [], onItemToggle, activeItemId = null, page = 0, pageCount = 1, onPageChange, children }: ItemGraphProps) {
   const categoryLayout = useMemo(() => buildCategoryGraphLayout(categories), [categories]);
   const itemLayout = useMemo(() => buildCategoryItemGraphLayout(items), [items]);
   const isCategoryView = selectedCategory !== null;
@@ -119,6 +122,17 @@ export function ItemGraph({ categories, items, selectedCategory, isLoading, erro
           <button className="graph-back-button" type="button" onClick={onCategoryBack} aria-label="Voltar para todas as coleções" title="Voltar para todas as coleções">
             <ArrowLeft aria-hidden="true" />
           </button>
+          {pageCount > 1 && (
+            <nav className="graph-pagination" aria-label="Páginas da coleção">
+              <button className="graph-back-button" type="button" onClick={() => onPageChange?.(page - 1)} disabled={page === 0} aria-label="Página anterior" title="Página anterior">
+                <ChevronLeft aria-hidden="true" />
+              </button>
+              <span aria-live="polite">{page + 1} de {pageCount}</span>
+              <button className="graph-back-button" type="button" onClick={() => onPageChange?.(page + 1)} disabled={page >= pageCount - 1} aria-label="Próxima página" title="Próxima página">
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </nav>
+          )}
           <div className="graph-category-heading" aria-live="polite">
             <strong>{selectedCategory.name}</strong>
             <span>{formatItemCount(selectedCategory.itemCount)}</span>
@@ -174,7 +188,7 @@ export function ItemGraph({ categories, items, selectedCategory, isLoading, erro
               </button>
             ))}
           </div>
-          <div key={`items-${selectedCategory?.id ?? "overview"}`} className={`graph-nodes graph-nodes--items${items.length > 20 ? " graph-nodes--dense" : ""}`} data-state={itemNodesState} aria-hidden={itemNodesState === "hidden" || itemNodesState === "exiting"} aria-label={selectedCategory ? `Itens de ${selectedCategory.name}` : "Itens da coleção"}>
+          <div key={`items-${selectedCategory?.id ?? "overview"}-${page}`} className={`graph-nodes graph-nodes--items${items.length > 20 ? " graph-nodes--dense" : ""}`} data-state={itemNodesState} aria-hidden={itemNodesState === "hidden" || itemNodesState === "exiting"} aria-label={selectedCategory ? `Itens de ${selectedCategory.name}` : "Itens da coleção"}>
             {itemLayout.nodes.map(({ item, left, top }, index) => (
               <button
                 className={`item-node${activeItemId === item.id ? " item-node--selected" : ""}${selectedItemIds.includes(item.id) ? " item-node--bulk-selected" : ""}`}

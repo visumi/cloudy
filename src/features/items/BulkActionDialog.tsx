@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeftRight, Check, LoaderCircle, Trash2, X } from "lucide-react";
 import { useMobileDrawerBodyLock, useMobileDrawerGesture } from "../../components/ui/mobile-drawer";
 import { ApiError } from "../../lib/api";
-import type { CategorySummary, CloudyItem } from "../../types/api";
+import { MAX_ITEMS_PER_CATEGORY, type CategorySummary, type CloudyItem } from "../../types/api";
 import { EMPTY_CATEGORY_COLOR, getCategoryColorStyle } from "./category-colors";
 
 interface BulkActionDialogProps {
@@ -116,10 +116,10 @@ export function BulkActionDialog({ open, mode, items, sourceCategory, categories
 
   const destinations = categories.filter((category) => {
     if (category.id === sourceCategory.id || category.id === "__integrations__" || category.id === "__untagged__") return false;
-    return category.itemCount + count <= 100;
+    return category.itemCount + count <= MAX_ITEMS_PER_CATEGORY;
   });
   const emptyCategory = categories.find((category) => category.id === "__untagged__");
-  const canMoveToEmpty = sourceCategory.id !== "__untagged__" && (emptyCategory?.itemCount ?? 0) + count <= 100;
+  const canMoveToEmpty = sourceCategory.id !== "__untagged__" && (emptyCategory?.itemCount ?? 0) + count <= MAX_ITEMS_PER_CATEGORY;
   const canConfirm = mode === "delete" || targetId !== null;
 
   const confirm = async () => {
