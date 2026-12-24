@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Copy, Globe, LoaderCircle, MoveRight, Pencil, Plus, X } from "lucide-react";
 import { useMobileDrawerBodyLock, useMobileDrawerGesture } from "../../components/ui/mobile-drawer";
 import { ApiError, apiRequest, refreshItemPreview } from "../../lib/api";
-import { INTEGRATIONS_CATEGORY_ID, type CategoryRef, type CloudyItem, type ItemPreview } from "../../types/api";
+import { INTEGRATIONS_CATEGORY_ID, MAX_ITEMS_PER_CATEGORY, type CategoryRef, type CloudyItem, type ItemPreview } from "../../types/api";
 import { FallbackImage } from "./ItemGraph";
 import { EMPTY_CATEGORY_COLOR, getCategoryColorStyle } from "./category-colors";
 
@@ -338,7 +338,7 @@ function formatItemError(error: unknown, fallback: string): string {
     category_not_found: "A coleção escolhida não está mais disponível.",
     system_category: "Não foi possível mover este item para Integrações.",
     category_limit_reached: "Você pode criar até 15 coleções.",
-    category_item_limit_reached: "Essa coleção já tem 100 itens."
+    category_item_limit_reached: `Essa coleção já tem ${MAX_ITEMS_PER_CATEGORY} itens.`
   };
   return messages[error.code] || fallback;
 }

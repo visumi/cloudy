@@ -21,6 +21,7 @@ import { INTEGRATIONS_CATEGORY_ID } from "../../types/api";
 
 const CloudMascot = lazy(() => import("./CloudMascot").then(({ CloudMascot: Mascot }) => ({ default: Mascot })));
 const UNTAGGED_CATEGORY_ID = "__untagged__";
+const ITEMS_PER_PAGE = 48;
 
 interface RefreshOptions {
   background?: boolean;
@@ -99,6 +100,10 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
   const selectedCategory = categories.find((category) => category.id === selectedCategoryId) ?? null;
   const managedCategories = useMemo(() => categories.filter((category) => !category.isVirtual && !category.isSystem), [categories]);
   const visibleItems = selectedCategoryId ? categoryItems[selectedCategoryId] ?? [] : [];
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(visibleItems.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageItems = visibleItems.slice(currentPage * ITEMS_PER_PAGE, (currentPage + 1) * ITEMS_PER_PAGE);
   const incomingShareParam = useRef<string | null>(new URLSearchParams(window.location.search).get("share"));
 
   useEffect(() => {
@@ -251,7 +256,12 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
   useEffect(() => {
     setSelectedItemIds([]);
     setSelectionMode(false);
+    setPage(0);
   }, [selectedCategoryId]);
+
+  useEffect(() => {
+    if (page > currentPage && !categoryItemsLoading) setPage(currentPage);
+  }, [categoryItemsLoading, currentPage, page]);
 
   const handleItemCreated = useCallback((item: CloudyItem) => {
     const categoryId = item.category?.id ?? UNTAGGED_CATEGORY_ID;
@@ -292,9 +302,8 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
   }, []);
 
   const selectAllItems = useCallback(() => {
-    if (visibleItems.length === 0) return;
-    setSelectedItemIds(visibleItems.map((item) => item.id));
-  }, [visibleItems]);
+    setSelectedItemIds((current) => [...new Set([...current, ...pageItems.map((item) => item.id)])]);
+  }, [pageItems]);
 
   const selectedItems = useMemo(() => visibleItems.filter((item) => selectedItemIds.includes(item.id)), [selectedItemIds, visibleItems]);
 
@@ -506,7 +515,10 @@ export function CloudyShell({ onReadyChange }: CloudyShellProps) {
         <ItemGraph
           categories={categories}
           selectedCategory={selectedCategory}
-          items={visibleItems}
+          items={pageItems}
+          page={currentPage}
+          pageCount={pageCount}
+          onPageChange={setPage}
           isLoading={selectedCategoryId ? categoryItemsLoading : categoriesLoading}
           error={selectedCategoryId ? categoryItemsError : categoriesError}
           onRetry={retry}

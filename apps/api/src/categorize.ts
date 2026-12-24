@@ -1,6 +1,6 @@
 import type { Client } from "@libsql/client/web";
 import { askJson, withTimeout } from "./describe-post";
-import { INTEGRATIONS_CATEGORY_ID, listCategories, listCategoryItems, MAX_CATEGORIES_PER_USER, MAX_ITEMS_PER_CATEGORY, UNTAGGED_CATEGORY_ID } from "./items";
+import { INTEGRATIONS_CATEGORY_ID, ITEMS_PER_BATCH, listCategories, listCategoryItems, MAX_CATEGORIES_PER_USER, MAX_ITEMS_PER_CATEGORY, UNTAGGED_CATEGORY_ID } from "./items";
 import { HttpError } from "./shared";
 
 const TIMEOUT_MS = 30000;
@@ -17,7 +17,7 @@ const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacriti
 
 // Só sugere: quem grava são as rotas de categoria e de mover itens, depois da confirmação.
 export async function suggestCategories(db: Client, userId: string, ai: Ai | undefined): Promise<{ suggestions: CategorySuggestion[] }> {
-  const items = (await listCategoryItems(db, userId, INTEGRATIONS_CATEGORY_ID)).slice(0, MAX_ITEMS_PER_CATEGORY);
+  const items = (await listCategoryItems(db, userId, INTEGRATIONS_CATEGORY_ID)).slice(0, ITEMS_PER_BATCH);
   if (items.length === 0) return { suggestions: [] };
   if (!ai) throw new HttpError(503, "ai_unavailable");
   const categories = (await listCategories(db, userId)).filter((category) => category.id !== INTEGRATIONS_CATEGORY_ID && category.id !== UNTAGGED_CATEGORY_ID);

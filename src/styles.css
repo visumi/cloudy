@@ -93,9 +93,9 @@ h2 { margin-bottom: 8px; font-size: 1.2rem; }
 .action-cloud > .cloud-action-slot--selection-toggle, .action-cloud > .cloud-action-slot--bulk, .action-cloud > .cloud-action-slot--categorize { position: absolute; top: calc(50% - 29px); width: 58px; height: 58px; margin-left: 0; }
 .action-cloud > .cloud-action-slot--selection-toggle { right: 0; z-index: 2; }
 .action-cloud > .cloud-action-slot--bulk, .action-cloud > .cloud-action-slot--categorize { right: 68px; z-index: 2; }
-.action-cloud > .cloud-action-slot--selection-toggle { animation: selection-action-arrival 680ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.action-cloud > .cloud-action-slot--selection-toggle-closing { animation: selection-action-departure 200ms cubic-bezier(0.7, 0, 0.84, 0) both; pointer-events: none; }
-.action-cloud > .cloud-action-slot--bulk, .action-cloud > .cloud-action-slot--categorize { animation: bulk-action-arrival 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.action-cloud > .cloud-action-slot--selection-toggle, .action-cloud > .cloud-action-slot--categorize { animation: selection-action-arrival 680ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.action-cloud > .cloud-action-slot--selection-toggle-closing, .action-cloud > .cloud-action-slot--categorize-closing { animation: selection-action-departure 200ms cubic-bezier(0.7, 0, 0.84, 0) both; pointer-events: none; }
+.action-cloud > .cloud-action-slot--bulk { animation: bulk-action-arrival 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .action-cloud > .cloud-action-slot--bulk-closing { animation: bulk-action-departure 160ms cubic-bezier(0.7, 0, 0.84, 0) both; pointer-events: none; }
 /* No celular não cabe ao lado da mão sem cobrir o compartilhar: fica em cima dela. */
 @media (max-width: 639px) { .action-cloud > .cloud-action-slot--categorize { top: calc(50% - 97px); right: 0; } }
@@ -463,6 +463,8 @@ h2 { margin-bottom: 8px; font-size: 1.2rem; }
 .graph-back-button:hover { background: white; transform: translateY(-2px); }
 .graph-back-button:focus-visible, .category-node:focus-visible { outline: 3px solid oklch(0.78 0.13 235); outline-offset: 3px; }
 .graph-back-button svg { width: 16px; height: 16px; }
+.graph-pagination { position: absolute; left: 50%; display: flex; align-items: center; gap: 10px; transform: translateX(-50%); color: oklch(0.96 0.012 235); font-size: .76rem; font-weight: 750; white-space: nowrap; }
+.graph-pagination .graph-back-button:disabled { opacity: .4; cursor: default; transform: none; }
 .graph-category-heading { display: grid; justify-items: end; gap: 3px; color: oklch(0.96 0.012 235); text-align: right; text-shadow: 0 2px 10px oklch(0.08 0.04 245 / .28); }
 .graph-category-heading strong { font-size: .98rem; font-weight: 800; }
 .graph-category-heading span { color: oklch(0.84 0.06 235); font-size: .7rem; font-weight: 650; }

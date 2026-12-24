@@ -63,23 +63,21 @@ export async function createShare(db: Client, userId: string, payload: unknown):
         args: [userId, categoryId]
       });
       if (items.rows.length > MAX_ITEMS_PER_CATEGORY) throw new HttpError(400, "category_item_limit_reached");
-      for (const [itemPosition, row] of (items.rows as DbRow[]).entries()) {
-        await transaction.execute({
-          sql: `INSERT INTO share_items
-            (id, share_category_id, name, url, image_url, favicon_url, observation, position)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            crypto.randomUUID(),
-            shareCategoryId,
-            readDbString(row, "name"),
-            readNullableString(row, "url"),
-            readNullableString(row, "image_url"),
-            readNullableString(row, "favicon_url"),
-            readNullableString(row, "observation"),
-            itemPosition
-          ]
-        });
-      }
+      if (items.rows.length > 0) await transaction.batch((items.rows as DbRow[]).map((row, itemPosition) => ({
+        sql: `INSERT INTO share_items
+          (id, share_category_id, name, url, image_url, favicon_url, observation, position)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          crypto.randomUUID(),
+          shareCategoryId,
+          readDbString(row, "name"),
+          readNullableString(row, "url"),
+          readNullableString(row, "image_url"),
+          readNullableString(row, "favicon_url"),
+          readNullableString(row, "observation"),
+          itemPosition
+        ]
+      })));
     }
     await transaction.commit();
     return { shareId };
@@ -158,20 +156,22 @@ export async function importShare(db: Client, userId: string, shareId: string, p
         args: [shareCategoryId]
       });
       if (itemResult.rows.length > MAX_ITEMS_PER_CATEGORY) throw new HttpError(400, "category_item_limit_reached");
-      const recentItems = [];
-      let position = 0;
-      for (const row of itemResult.rows as DbRow[]) {
-        const itemId = crypto.randomUUID();
-        await transaction.execute({
-          sql: `INSERT INTO items
-            (id, user_id, category_id, system_category, name, url, image_url, favicon_url, observation)
-            VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
-          args: [itemId, userId, categoryId, readDbString(row, "name"), readNullableString(row, "url"), readNullableString(row, "image_url"), readNullableString(row, "favicon_url"), readNullableString(row, "observation")]
-        });
-        if (position < 5) recentItems.push({ id: itemId, name: readDbString(row, "name"), imageUrl: readNullableString(row, "image_url"), faviconUrl: readNullableString(row, "favicon_url"), createdAt: importedAt });
-        position += 1;
-      }
-      createdCategories.push({ id: categoryId, name, color: readDbString(sharedCategory, "color"), itemCount: position, recentItems });
+      const copies = (itemResult.rows as DbRow[]).map((row) => ({
+        id: crypto.randomUUID(),
+        name: readDbString(row, "name"),
+        url: readNullableString(row, "url"),
+        imageUrl: readNullableString(row, "image_url"),
+        faviconUrl: readNullableString(row, "favicon_url"),
+        observation: readNullableString(row, "observation")
+      }));
+      if (copies.length > 0) await transaction.batch(copies.map((item) => ({
+        sql: `INSERT INTO items
+          (id, user_id, category_id, system_category, name, url, image_url, favicon_url, observation)
+          VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        args: [item.id, userId, categoryId, item.name, item.url, item.imageUrl, item.faviconUrl, item.observation]
+      })));
+      const recentItems = copies.slice(0, 5).map(({ id, name, imageUrl, faviconUrl }) => ({ id, name, imageUrl, faviconUrl, createdAt: importedAt }));
+      createdCategories.push({ id: categoryId, name, color: readDbString(sharedCategory, "color"), itemCount: copies.length, recentItems });
     }
     await transaction.commit();
     return { categories: createdCategories };

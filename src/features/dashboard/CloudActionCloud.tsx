@@ -50,6 +50,9 @@ export function CloudActionCloud({ email, name, onAddLink, onSearch, onTagsOpen,
   const [closingMenu, setClosingMenu] = useState<CloudMenu | null>(null);
   const [selectionToggleMounted, setSelectionToggleMounted] = useState(selectionAvailable);
   const [selectionToggleClosing, setSelectionToggleClosing] = useState(false);
+  const categorizeVisible = categorizeAvailable && !selectionMode;
+  const [categorizeMounted, setCategorizeMounted] = useState(categorizeVisible);
+  const [categorizeClosing, setCategorizeClosing] = useState(false);
   const bulkActionAvailable = selectionMode && selectedCount > 0;
   const [bulkActionMounted, setBulkActionMounted] = useState(bulkActionAvailable);
   const [bulkActionClosing, setBulkActionClosing] = useState(false);
@@ -99,6 +102,21 @@ export function CloudActionCloud({ email, name, onAddLink, onSearch, onTagsOpen,
     }, 220);
     return () => window.clearTimeout(timeoutId);
   }, [selectionAvailable, selectionToggleMounted]);
+
+  useEffect(() => {
+    if (categorizeVisible) {
+      setCategorizeMounted(true);
+      setCategorizeClosing(false);
+      return;
+    }
+    if (!categorizeMounted) return;
+    setCategorizeClosing(true);
+    const timeoutId = window.setTimeout(() => {
+      setCategorizeMounted(false);
+      setCategorizeClosing(false);
+    }, 220);
+    return () => window.clearTimeout(timeoutId);
+  }, [categorizeVisible, categorizeMounted]);
 
   useEffect(() => {
     if (bulkActionAvailable) {
@@ -187,7 +205,7 @@ export function CloudActionCloud({ email, name, onAddLink, onSearch, onTagsOpen,
           <Ellipsis aria-hidden="true" strokeWidth={2.3} />
         </IconButton>
       </div>}
-      {categorizeAvailable && !selectionMode && <div className="cloud-action-slot cloud-action-slot--categorize">
+      {categorizeMounted && <div className={`cloud-action-slot cloud-action-slot--categorize${categorizeClosing ? " cloud-action-slot--categorize-closing" : ""}`}>
         <IconButton tone="settings" className="icon-button--bulk" label="Categorizar automaticamente" aria-haspopup="dialog" disabled={disabled} onClick={() => { closeMenu(); onCategorize?.(); }}>
           <WandSparkles aria-hidden="true" strokeWidth={2.1} />
         </IconButton>

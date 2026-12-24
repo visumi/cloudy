@@ -33,7 +33,7 @@ describe("categorização automática", () => {
   it("descarta nome longo, reservado, número inexistente e categoria cheia", async () => {
     const ai = model(JSON.stringify({ 1: "Um nome longo demais", 2: "Vazio", 3: "Integrações", 4: "Cheia", 9: "Extra" }));
 
-    await expect(suggestCategories(database(4, [{ name: "Cheia", count: 100 }]), "user-1", ai)).resolves.toEqual({ suggestions: [] });
+    await expect(suggestCategories(database(4, [{ name: "Cheia", count: 500 }]), "user-1", ai)).resolves.toEqual({ suggestions: [] });
   });
 
   it("não propõe categorias além do limite de 15", async () => {

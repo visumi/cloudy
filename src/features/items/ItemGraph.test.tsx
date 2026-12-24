@@ -190,4 +190,14 @@ describe("ItemGraph", () => {
     expect(viewport).toHaveAttribute("tabindex", "0");
     expect(layer).toHaveStyle("transform: scale(0.9)");
   });
+
+  it("troca de página e desativa as setas nas pontas", () => {
+    const onPageChange = vi.fn();
+    renderGraph({ selectedCategory: category, items: [item], page: 0, pageCount: 3, onPageChange });
+
+    expect(screen.getByText("1 de 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Página anterior" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Próxima página" }));
+    expect(onPageChange).toHaveBeenCalledWith(1);
+  });
 });

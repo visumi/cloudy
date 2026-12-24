@@ -6,7 +6,9 @@ const PREVIEW_TIMEOUT_MS = 5000;
 const PREVIEW_BODY_LIMIT = 256 * 1024;
 const PREVIEW_REFRESH_INTERVAL_HOURS = 6;
 export const MAX_CATEGORIES_PER_USER = 15;
-export const MAX_ITEMS_PER_CATEGORY = 100;
+export const MAX_ITEMS_PER_CATEGORY = 500;
+// Lote de IA e de prévias: não cresce junto com o limite da categoria.
+export const ITEMS_PER_BATCH = 100;
 const MAX_ITEM_NAME_LENGTH = 24;
 const MAX_CATEGORY_NAME_LENGTH = 12;
 const MAX_ITEM_URL_LENGTH = 2048;
@@ -535,7 +537,7 @@ export async function refreshCategoryItemPreviews(db: Client, userId: string, ca
         AND (i.preview_refresh_attempted_at IS NULL OR i.preview_refresh_attempted_at <= datetime('now', ?))
       ORDER BY COALESCE(i.preview_refresh_attempted_at, i.created_at) ASC
       LIMIT ?`,
-    args: [userId, ...categoryArgs, `-${PREVIEW_REFRESH_INTERVAL_HOURS} hours`, MAX_ITEMS_PER_CATEGORY]
+    args: [userId, ...categoryArgs, `-${PREVIEW_REFRESH_INTERVAL_HOURS} hours`, ITEMS_PER_BATCH]
   });
 
   const refreshedItems: RefreshedCategoryItem[] = [];

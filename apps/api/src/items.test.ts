@@ -247,9 +247,9 @@ describe("link preview", () => {
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ sql: expect.stringContaining("INSERT INTO items") }));
   });
 
-  it("bloqueia o centésimo primeiro item da coleção Vazio", async () => {
+  it("bloqueia o quingentésimo primeiro item da coleção Vazio", async () => {
     const execute = vi.fn(async (statement: { sql: string }) => {
-      if (statement.sql.includes("category_id IS NULL AND system_category IS NULL")) return { rows: [{ item_count: 100 }] };
+      if (statement.sql.includes("category_id IS NULL AND system_category IS NULL")) return { rows: [{ item_count: 500 }] };
       return { rows: [] };
     });
 
@@ -329,10 +329,10 @@ describe("link preview", () => {
     await expect(createItem({ execute } as Client, "user-1", { name: "Nova referência", categoryName: "Categoria 16" })).rejects.toThrowError("category_limit_reached");
   });
 
-  it("bloqueia o centésimo primeiro item da coleção", async () => {
+  it("bloqueia o quingentésimo primeiro item da coleção", async () => {
     const execute = vi.fn(async (statement: { sql: string }) => {
       if (statement.sql.includes("SELECT id, name, color FROM categories")) return { rows: [{ id: "category-1", name: "Ideias", color: "#A78BFA" }] };
-      if (statement.sql.includes("SELECT COUNT(*) AS item_count")) return { rows: [{ item_count: 100 }] };
+      if (statement.sql.includes("SELECT COUNT(*) AS item_count")) return { rows: [{ item_count: 500 }] };
       return { rows: [] };
     });
 
@@ -408,7 +408,7 @@ describe("item mutations", () => {
     await expect(updateItem({ execute } as Client, "user-1", "item-2", { name: "Reel", url: "https://example.com/reel", observation: null, categoryId: "category-1" })).resolves.toMatchObject({ id: "item-2" });
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ args: ["category-1", null, "Reel", "https://example.com/reel", null, null, null, "https://example.com/reel", "item-2", "user-1"] }));
 
-    destinationCount = 100;
+    destinationCount = 500;
     await expect(updateItem({ execute } as Client, "user-1", "item-2", { name: "Reel", url: "https://example.com/reel", observation: null, categoryId: "category-1" })).rejects.toThrowError("category_item_limit_reached");
   });
 
